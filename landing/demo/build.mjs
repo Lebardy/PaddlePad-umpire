@@ -10,7 +10,7 @@
 // about this; a normal build of them holds no demo code.
 // ============================================================
 
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, loadConfigFromFile } from 'vite'
@@ -91,6 +91,7 @@ async function buildEvening() {
 }
 
 export async function buildDemos() {
+  rmSync(OUT, { recursive: true, force: true })
   mkdirSync(OUT, { recursive: true })
   await buildEvening()
   await buildServer()
