@@ -1,0 +1,34 @@
+// ============================================================
+// api.js in a worker, shared by every demo on the page and gone when the
+// page is. From the page: { start: { clock, image, people } },
+// { signIn: { id, app, who } }, { connect } with a port. Over a port, from
+// an app: { id, method, url, token, body }.
+// ============================================================
+
+import './env.js'
+import { setClock } from '../clock.js'
+import { answer, signIn, start } from './api.js'
+
+let people
+
+onmessage = async ({ data, ports }) => {
+  if (data.start) {
+    try {
+      setClock(data.start.clock)
+      people = data.start.people
+      await start(data.start.image)
+      postMessage({ started: true })
+    } catch (error) {
+      postMessage({ started: false, error: String(error?.message ?? error) })
+    }
+  } else if (data.signIn) {
+    const { id, app, who } = data.signIn
+    postMessage({ signedIn: id, session: await signIn(app, people[app][who]) })
+  } else if (data.connect) {
+    const [port] = ports
+    port.onmessage = async ({ data: request }) => {
+      const reply = await answer(request).catch((error) => ({ status: 500, body: { error: String(error?.message ?? error) } }))
+      port.postMessage({ id: request.id, ...reply })
+    }
+  }
+}
