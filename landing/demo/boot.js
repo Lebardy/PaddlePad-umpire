@@ -25,12 +25,15 @@ class MemoryStorage {
  * @param {(session: object) => object} demo.storage  what the app finds in localStorage
  */
 export function startDemo({ app, tab, tokenKey, storage }) {
+  const started = performance.now()
   const who = Number(new URLSearchParams(location.search).get('who') ?? 0)
-  const demos = window.top === window ? null : window.parent.paddlepadDemos
+  let demos = null
+  try { demos = window.top === window ? null : window.parent.paddlepadDemos } catch { demos = null }
   const session = demos?.sessions[`${app}:${who}`]
-  // Opened by itself, without the page that says Sample around it.
+  // Opened by itself, or inside a page that will not show its demos: back to the tab.
   if (!session) {
-    (window.top === window ? location : window.top.location).replace(`/#${tab}`)
+    if (window.top === window) location.replace(`/#${tab}`)
+    else { try { window.top.location.replace(`/#${tab}`) } catch { location.replace(`/#${tab}`) } }
     throw new Error('A demo only runs inside the landing page.')
   }
   const here = `${app}:${who}`
@@ -39,7 +42,8 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   setClock(demos.clock)
   const local = new MemoryStorage()
   for (const [key, value] of Object.entries(storage(session))) local.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
-  local.onRemove = (key) => { if (key === tokenKey) location.reload() }
+  // A token refused at once would reload forever, so only a demo that has run a while starts again.
+  local.onRemove = (key) => { if (key === tokenKey && performance.now() - started > 3000) location.reload() }
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
 

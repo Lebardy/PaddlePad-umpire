@@ -23,7 +23,11 @@ onmessage = async ({ data, ports }) => {
     }
   } else if (data.signIn) {
     const { id, app, who } = data.signIn
-    postMessage({ signedIn: id, session: await signIn(app, people[app][who]) })
+    try {
+      postMessage({ signedIn: id, session: await signIn(app, people[app][who]) })
+    } catch (error) {
+      postMessage({ signedIn: id, error: String(error?.message ?? error) })
+    }
   } else if (data.connect) {
     const [port] = ports
     port.onmessage = async ({ data: request }) => {

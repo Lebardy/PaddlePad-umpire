@@ -33,6 +33,8 @@ Object.assign(globalThis, {
   addEventListener: (type, fn) => heard.push([type, fn]), dispatchEvent: (event) => { heard.filter(([t]) => t === event.type).forEach(([, fn]) => fn(event)); return true },
   MutationObserver: class { observe() {} disconnect() {} }, document: { documentElement: {} },
 })
+let elapsed = 0
+Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
 const { startDemo } = await import('../demo/boot.js')
 const boot = { app: 'umpire', tab: 'umpires', tokenKey: 'paddlepad.token', storage: ({ token, me }) => ({ 'paddlepad.token': token, u: me.umpire }) }
 startDemo(boot)
@@ -79,6 +81,10 @@ check('and back on', await reaches())
 localStorage.removeItem('u')
 check('removing anything else does nothing', went, [])
 localStorage.removeItem('paddlepad.token')
+check('a token removed right after start does not reload, so the app shows its own sign-in', went, [])
+localStorage.setItem('paddlepad.token', 'tok')
+elapsed = 4000
+localStorage.removeItem('paddlepad.token')
 check('signing out starts the app again', went, ['reload'])
 
 const opened = () => { went.length = 0; try { startDemo(boot); return 'ran' } catch { return went.join() } }
@@ -86,6 +92,13 @@ globalThis.location.search = '?who=7'
 check('for someone who is not there it goes to its tab', opened(), 'top /#umpires')
 globalThis.top = globalThis
 check('opened by itself it goes to its tab', opened(), '/#umpires')
+globalThis.parent = { get paddlepadDemos() { throw new Error('denied') }, postMessage() {} }
+globalThis.top = { location: { replace: (to) => went.push(`top ${to}`) } }
+globalThis.location.search = '?who=1'
+went.length = 0
+let refused
+try { startDemo(boot); refused = 'ran' } catch (error) { refused = error.message }
+check('a parent that refuses to show its demos is no session: one error, and a redirect', [refused, went.slice()], ['A demo only runs inside the landing page.', ['top /#umpires']])
 line.close()
 
 console.log(`\n${pass} passed, ${fail} failed`)
