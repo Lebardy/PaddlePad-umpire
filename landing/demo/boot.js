@@ -28,12 +28,13 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   const started = performance.now()
   const who = Number(new URLSearchParams(location.search).get('who') ?? 0)
   let demos = null
-  try { demos = window.top === window ? null : window.parent.paddlepadDemos } catch { demos = null }
+  let back = window // the window that goes back to its tab
+  try { demos = window.top === window ? null : window.parent.paddlepadDemos; back = window.parent } catch { demos = null }
   const session = demos?.sessions[`${app}:${who}`]
-  // Opened by itself, or inside a page that will not show its demos: back to the tab.
+  // Opened by itself, or inside a page that will not show its demos: go back to the tab.
+  // The parent goes only when it is our own page (its demos read worked); a foreign page is never touched.
   if (!session) {
-    if (window.top === window) location.replace(`/#${tab}`)
-    else { try { window.top.location.replace(`/#${tab}`) } catch { location.replace(`/#${tab}`) } }
+    back.location.replace(`/#${tab}`)
     throw new Error('A demo only runs inside the landing page.')
   }
   const here = `${app}:${who}`

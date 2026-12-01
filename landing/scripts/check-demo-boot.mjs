@@ -25,6 +25,7 @@ let line
 const parent = {
   paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, sessions: { 'umpire:1': { token: 'tok', me: { umpire: { name: 'C' } } } } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
+  location: { replace: (to) => went.push(`parent ${to}`) },
 }
 const window = globalThis
 Object.assign(globalThis, {
@@ -89,16 +90,18 @@ check('signing out starts the app again', went, ['reload'])
 
 const opened = () => { went.length = 0; try { startDemo(boot); return 'ran' } catch { return went.join() } }
 globalThis.location.search = '?who=7'
-check('for someone who is not there it goes to its tab', opened(), 'top /#umpires')
+// Here top is a foreign page framing our landing page; only the landing page (the parent) may go back.
+check('inside our landing page, for someone who is not there, the landing page goes to its tab and top does not', opened(), 'parent /#umpires')
 globalThis.top = globalThis
+globalThis.parent = globalThis
 check('opened by itself it goes to its tab', opened(), '/#umpires')
-globalThis.parent = { get paddlepadDemos() { throw new Error('denied') }, postMessage() {} }
+globalThis.parent = { get paddlepadDemos() { throw new Error('denied') }, postMessage() {}, location: { replace: (to) => went.push(`parent ${to}`) } }
 globalThis.top = { location: { replace: (to) => went.push(`top ${to}`) } }
 globalThis.location.search = '?who=1'
 went.length = 0
 let refused
 try { startDemo(boot); refused = 'ran' } catch (error) { refused = error.message }
-check('a parent that refuses to show its demos is no session: one error, and a redirect', [refused, went.slice()], ['A demo only runs inside the landing page.', ['top /#umpires']])
+check('a parent that refuses to show its demos is no session: one error, and only the frame itself goes to its tab', [refused, went.slice()], ['A demo only runs inside the landing page.', ['/#umpires']])
 line.close()
 
 console.log(`\n${pass} passed, ${fail} failed`)
