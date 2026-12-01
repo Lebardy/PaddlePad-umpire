@@ -9,11 +9,16 @@ import { leftOut, NOT_IN_DEMO } from './gate.js'
 
 // One request at a time: the database is one connection (see pg.js).
 let turn = Promise.resolve()
+let database
 // A request that never answers gives up after `limit` ms, so the next one starts.
 export const inTurn = (work, limit = 15_000) => {
   const run = () => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve({ status: 504, body: { error: 'The demo server took too long.' } }), limit)
-    work().then(resolve, reject).finally(() => clearTimeout(timer))
+    const timer = setTimeout(() => {
+      // It may have left a transaction open on the one connection; PGlite runs this before the next request's statements.
+      try { database?.query('ROLLBACK').catch(() => {}) } catch {}
+      resolve({ status: 504, body: { error: 'The demo server took too long.' } })
+    }, limit)
+    new Promise((go) => go(work())).then(resolve, reject).finally(() => clearTimeout(timer))
   })
   const mine = turn.then(run, run)
   turn = mine.catch(() => {})
@@ -22,7 +27,7 @@ export const inTurn = (work, limit = 15_000) => {
 
 /** Opens the saved evening and starts the api. Resolves to the database. */
 export async function start(image) {
-  const database = await openDatabase(image)
+  database = await openDatabase(image)
   await import('../../../server/src/index.js')
   for (let i = 0; !listening(); i++) {
     if (i > 600) throw new Error('the server did not start')

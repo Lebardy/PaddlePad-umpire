@@ -65,6 +65,7 @@ const score = (m) => deriveMatchState(m).score
 let m = await live()
 check('the match is at 7-5', score(m), { A: 7, B: 5 })
 check('nobody holds it', m.scoringDevice, null)
+check('team B is serving', deriveMatchState(m).servingTeam, 'B')
 const log = m.events.map((e, seq) => ({ ...e, seq }))
 const point = (n) => ({ id: crypto.randomUUID(), seq: log.length + n, type: 'rally', at: Date.now(), actingPlayerId: m.teamB[0], outcome: 'winner', zone: 'open', detail: 'putaway' })
 const put = (who, events) => ask(who, `PUT /matches/${view.matchId}/log`, { deviceId: 'd1', events, endedEarly: false })
@@ -80,7 +81,13 @@ check('ten at once all answer', many.every((r) => r.status === 200))
 check('and the last one stands', score(await live()), { A: 7, B: 6 })
 await put(first, log)
 await db.query('SELECT 1')
-check('nothing is left in a transaction', (await db.query("SELECT now() = clock_timestamp() OR pg_current_xact_id_if_assigned() IS NULL AS clear")).rows[0].clear)
+// A savepoint is refused outside a transaction. (now() = statement_timestamp() is not used: the demo's clock ticks in milliseconds, so they can differ.)
+const clear = async () => db.query('SAVEPOINT s').then(() => db.query('ROLLBACK').then(() => false), () => true)
+check('nothing is left in a transaction', await clear())
+await db.query('BEGIN')
+await db.query('SELECT 1')
+check('and the line can tell when one is', await clear(), false)
+await db.query('ROLLBACK')
 
 // The scorekeeper split, between the two.
 check('she can be asked to score it', (await ask(first, `PUT /scorekeeping/${view.matchId}`, { umpireId: evening.umpire.people[1].id, deviceId: 'd1' })).status, 200)
@@ -104,12 +111,20 @@ check('cancelled: free again', await courtOne(), false)
 // What is left out, and what is not.
 const refused = async (line, body = {}) => { const r = await ask(first, line, body); return r.status === 400 && r.notInDemo === true && r.body.error === 'Not in this demo.' }
 check('sign-in and accounts are left out', (await Promise.all(['POST /auth/login', 'POST /auth/register', 'PATCH /auth/me', 'POST /auth/me/password', 'POST /auth/google', 'POST /auth/google/disconnect', 'POST /auth/player/claim'].map((l) => refused(l)))).every(Boolean))
+check('however they are spelled', (await Promise.all(['POST /AUTH/login', 'POST /Auth/player/claim', 'PATCH /AUTH/me'].map((l) => refused(l)))).every(Boolean))
+check('but who is signed in is still answered', [(await ask(first, 'GET /AUTH/me')).body.umpire.name, (await ask(first, 'GET /auth/me/')).body.umpire.name], ['Benigno Salonga', 'Benigno Salonga'])
 check('a code is the real one', /^[A-Z0-9-]{6,}$/.test((await get(first, `/players/${m.teamA[0]}/claim-code`)).claimCode))
 check('without a sign-in nothing is answered', (await answer({ method: 'GET', url: '/sessions' })).status, 401)
 check('nor with a made-up one', (await answer({ method: 'GET', url: '/sessions', token: 'a.b.c' })).status, 401)
 check('an address that does not exist', (await ask(first, 'GET /nothing')).status, 404)
 check('an id that is not one is the real 400', (await ask(first, 'GET /matches/not-an-id')).status, 400)
 check('no match video is said as the real one says it', (await ask(first, `GET /video/matches/${view.matchId}`)).status, 404)
+
+// One that hung inside a transaction does not leave it open for the next.
+const hung = inTurn(async () => { await db.query('BEGIN'); await db.query("INSERT INTO players (name) VALUES ('Ghost Row')"); return new Promise(() => {}) }, 200)
+check('a hung one answers 504', (await hung).status, 504)
+check('the next does not see what it wrote', (await get(first, '/players')).players.some((x) => x.name === 'Ghost Row'), false)
+check('and no transaction is open', await clear())
 
 // A request that never answers must not freeze the ones behind it.
 const order = []

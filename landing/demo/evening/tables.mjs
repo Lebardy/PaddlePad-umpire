@@ -17,11 +17,11 @@ export async function writeTables(database, tables) {
   await database.exec("SET session_replication_role = 'replica'")
   for (const name of Object.keys(tables)) {
     await database.exec(`DELETE FROM ${name}`)
-    await database.query(`INSERT INTO ${name} SELECT * FROM json_populate_recordset(null::${name}, $1::json)`, [JSON.stringify(tables[name])])
+    await database.query(`INSERT INTO ${name} OVERRIDING SYSTEM VALUE SELECT * FROM json_populate_recordset(null::${name}, $1::json)`, [JSON.stringify(tables[name])])
   }
   const { rows } = await database.query(`SELECT s.relname AS sequence, t.relname AS owner, a.attname AS field FROM pg_class s
     JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i') JOIN pg_class t ON t.oid = d.refobjid
     JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid WHERE s.relkind = 'S'`)
-  for (const { sequence, owner, field } of rows) await database.exec(`SELECT setval('${sequence}', GREATEST((SELECT max(${field}) FROM ${owner}), 1))`)
+  for (const { sequence, owner, field } of rows) await database.exec(`SELECT setval('${sequence}', GREATEST((SELECT max(${field}) FROM ${owner}), 1), (SELECT max(${field}) FROM ${owner}) IS NOT NULL)`)
   await database.exec("SET session_replication_role = 'origin'")
 }
