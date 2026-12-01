@@ -63,10 +63,15 @@ const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { wid
 const open = async (url, wait = 1500) => { await send('Page.navigate', { url }); await sleep(wait) }
 const shot = async (file, params = {}) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...params })).data, 'base64'))
 // The app's files held back, to make a frame that does not draw; let go, they arrive late.
-const hold = (urlPattern = '*/demo/umpire/assets/*') => send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Request' }] })
+// The cache is off while held too, so a browser cannot serve the script from its own cache.
+const hold = async (urlPattern = '*/demo/umpire/assets/*') => {
+  await send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Request' }] })
+  await send('Network.setCacheDisabled', { cacheDisabled: true })
+}
 const letGo = async () => {
   await Promise.all(held.splice(0).map((requestId) => send('Fetch.continueRequest', { requestId })))
   await send('Fetch.disable')
+  await send('Network.setCacheDisabled', { cacheDisabled: false })
 }
 const until = async (expression, ms = 8000) => {
   for (let t = 0; t < ms; t += 200) { if (await js(expression)) return true; await sleep(200) }
