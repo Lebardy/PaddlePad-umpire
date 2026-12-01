@@ -18,6 +18,7 @@ export const parsers = {
 let database
 /** Opens the database; `image` is a saved one (a Blob), or nothing for an empty one. */
 export async function openDatabase(image) {
+  // shortcut: PGlite sorts text by byte (C collation), so accented and lower-case names come last; upgrade when sample names need it.
   database = new PGlite({ parsers, ...(image && { loadDataDir: image }) })
   await database.waitReady
   return database

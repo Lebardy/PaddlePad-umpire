@@ -10,6 +10,7 @@ import * as real from 'node:crypto'
 import { createRequire } from 'node:module'
 import { Bytes, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from '../demo/server/crypto.js'
 import jwt from '../demo/server/jwt.js'
+import { readLogoUpload } from '../../server/src/facility-rules.js'
 
 const realJwt = createRequire(new URL('../../server/package.json', import.meta.url))('jsonwebtoken')
 let pass = 0
@@ -44,6 +45,30 @@ check('an expired one is refused', refused(() => jwt.verify(jwt.sign({ iat: now 
 check('another secret is refused', refused(() => jwt.verify(jwt.sign({}, secret), 't'.repeat(40))))
 check('a changed token is refused', refused(() => { const [h, , m] = jwt.sign({ sub: 'a' }, secret).split('.'); jwt.verify([h, Buffer.from('{"sub":"b"}').toString('base64url'), m].join('.'), secret) }))
 check('nonsense is refused', [undefined, '', 'a', 'a.b', 'a.b.c', 'a.b.c.d'].every((t) => refused(() => jwt.verify(t, secret))))
+
+const everyByte = Uint8Array.from({ length: 256 }, (_, i) => i)
+check('latin1 over every byte is the same text as Buffer gives', Bytes.from(everyByte).toString('latin1'), Buffer.from(everyByte).toString('latin1'))
+check('a start and an end are read, for latin1, hex and utf8', ['latin1', 'hex', 'utf8'].map((e) => Bytes.from(everyByte).toString(e, 60, 70)), ['latin1', 'hex', 'utf8'].map((e) => Buffer.from(everyByte).toString(e, 60, 70)))
+check('a start alone runs to the end', Bytes.from('Nuñez?>').toString('latin1', 3), Buffer.from('Nuñez?>').toString('latin1', 3))
+
+// The logo check in server/src, run with Buffer swapped for Bytes as the worker has it.
+const upload = (mime, bytes) => { const url = `data:${mime};base64,${bytes.toString('base64')}`; return { full: url, small: url } }
+const logos = {
+  webp: upload('image/webp', Buffer.from('RIFF\u0000\u0000\u0000\u0000WEBPVP8 ', 'latin1')),
+  png: upload('image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])),
+  jpeg: upload('image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])),
+  text: upload('image/webp', Buffer.from('hello, not a picture')),
+}
+const realBuffer = globalThis.Buffer
+globalThis.Buffer = Bytes
+try {
+  check('the logo check takes a small WebP', readLogoUpload(logos.webp).values !== undefined)
+  check('and a PNG', readLogoUpload(logos.png).values !== undefined)
+  check('and a JPEG', readLogoUpload(logos.jpeg).values !== undefined)
+  check('and refuses plain text labelled as a WebP', readLogoUpload(logos.text), { error: "That file isn't a picture" })
+} finally {
+  globalThis.Buffer = realBuffer
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

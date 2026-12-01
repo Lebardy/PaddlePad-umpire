@@ -59,13 +59,15 @@ export class Bytes extends Uint8Array {
   static concat(list) { return Bytes.from(list.flatMap((part) => [...part])) }
   static isBuffer(value) { return value instanceof Uint8Array }
   equals(other) { return this.length === other.length && this.every((byte, i) => byte === other[i]) }
-  toString(encoding) {
-    if (encoding === 'hex') return [...this].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  toString(encoding, start = 0, end = this.length) {
+    const part = this.subarray(start, end)
+    if (encoding === 'hex') return [...part].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+    if (encoding === 'latin1' || encoding === 'binary') return [...part].map((byte) => String.fromCharCode(byte)).join('')
     if (encoding === 'base64' || encoding === 'base64url') {
-      const plain = btoa([...this].map((byte) => String.fromCharCode(byte)).join(''))
+      const plain = btoa([...part].map((byte) => String.fromCharCode(byte)).join(''))
       return encoding === 'base64' ? plain : plain.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
     }
-    return new TextDecoder().decode(this)
+    return new TextDecoder().decode(part)
   }
 }
 
