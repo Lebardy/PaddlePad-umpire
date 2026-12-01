@@ -282,6 +282,21 @@ await Promise.all(['Escape', 'Escape'].map(() => send('Input.dispatchKeyEvent', 
 await sleep(1200)
 check('two quick Escapes go back once and stay on the page', await js(`!document.querySelector('dialog:modal') && location.pathname === '/' && location.hash === '#umpires'`))
 
+// The browser may close a full-screen dialog by itself (a close request with no cancel); the step it pushed goes with it.
+const closedByBrowser = async (label, want) => {
+  const steps = await js('history.length')
+  await js(`document.querySelector('dialog:modal').close()`)
+  check(`${label}: closed by the browser, it goes back as Back does, and Go back in has focus`, await until(`!document.querySelector('dialog:modal') && location.hash === '#umpires' && document.activeElement.className === 'demo-start'`, 3000) && await js('history.length') === steps)
+  await js(`document.querySelector('.demo-start').click()`)
+  await until(`!!document.querySelector('dialog:modal')`, 3000); await sleep(500)
+  check(`${label}: Go back in opens it as it was`, await score(), want)
+}
+await js(`document.querySelector('.demo-start').click()`)
+await until(`!!document.querySelector('dialog:modal')`, 3000)
+await closedByBrowser('pressed', '7-5')
+await js('history.back()')
+await until(`!document.querySelector('dialog:modal')`, 3000)
+
 await size(1024, 768)
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 1800)
@@ -302,6 +317,7 @@ await shot(join(outDir, 'umpire-rotated-768.png'))
 await size(1440, 900)
 await sleep(600)
 check('grown wide again it stays full screen, the same frame', [await js(`!!document.querySelector('dialog:modal')`), (await turned()).same, await score()], [true, true, taps])
+await closedByBrowser('turned', taps)
 await js('history.back()')
 check('one Back closes it', await until(`!document.querySelector('dialog:modal') && location.hash === '#umpires'`, 3000))
 

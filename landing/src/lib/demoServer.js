@@ -16,7 +16,7 @@ export const serverRun = () => run
 /** The run whose server died on its own, after it had started; frames of it say so. */
 export const crashed = () => crash
 
-async function begin() {
+async function begin(own) {
   const mine = run
   // The real clock, taken once; the server and every frame count from it.
   const began = Date.now()
@@ -53,7 +53,8 @@ async function begin() {
         const error = new Error(event.message || 'The server stopped.')
         if (!started) return stop(error)
         end(error)
-        if (run === mine) { current = null; crash = mine; tell() }
+        if (own()) current = null
+        if (run === mine) { crash = mine; tell() }
       }
       worker.onmessage = ({ data }) => {
         if (data.started) { started = true; done() }
@@ -91,7 +92,8 @@ async function begin() {
 /** The server, started if it is not; a start that failed may be tried again. */
 export function server() {
   if (!current) {
-    const starting = begin().catch((error) => { if (current === starting) current = null; throw error })
+    crash = -1
+    const starting = begin(() => current === starting).catch((error) => { if (current === starting) current = null; throw error })
     current = starting
   }
   return current

@@ -19,6 +19,7 @@ export default function DemoFrame({ tab, demo }) {
   const tryIt = useRef(null)
   const leaving = useRef(false)
   const latest = useRef(null)
+  const stepped = useRef(false)
   const frames = useRef({})
   const [scale, setScale] = useState(null)
   const [kept, setKept] = useState(CLOSED)
@@ -87,6 +88,8 @@ export default function DemoFrame({ tab, demo }) {
   }
   function openFull() {
     // The browser's Back closes a full-screen demo, so opening adds a step to go back over.
+    if (stepped.current) return
+    stepped.current = true
     leaving.current = false
     history.pushState({ demo: true }, '')
     setShown(true)
@@ -126,7 +129,7 @@ export default function DemoFrame({ tab, demo }) {
       return () => box.close()
     }
     box.showModal()
-    const back = () => { leaving.current = false; setShown(false); requestAnimationFrame(() => tryIt.current?.focus()) }
+    const back = () => { leaving.current = false; stepped.current = false; setShown(false); requestAnimationFrame(() => tryIt.current?.focus()) }
     addEventListener('popstate', back)
     return () => { removeEventListener('popstate', back); if (box.open) box.close() }
   }, [open, full])
@@ -150,7 +153,7 @@ export default function DemoFrame({ tab, demo }) {
   const page = state.mode === 'page'
   const size = page ? { width: demo.width, height: demo.height, transform: `scale(${scale ?? 1})` } : undefined
   const screen = (
-    <div className={`demo-screen${state.ready[who] ? ' is-ready' : ''}`} style={page ? { width: demo.width * (scale ?? 1), height: demo.height * (scale ?? 1) } : undefined}>
+    <div className={`demo-screen${state.ready[who] ? ' is-ready' : ''}${stopped ? ' is-stopped' : ''}`} style={page ? { width: demo.width * (scale ?? 1), height: demo.height * (scale ?? 1) } : undefined}>
       {state.people.map((i) => (
         <iframe key={`${run}:${i}`} hidden={i !== who} ref={(el) => { if (el) frames.current[i] = el; else delete frames.current[i] }}
           src={`/demo/${demo.app}/?who=${i}`} title={`${demo.name}, sample, ${demo.people[i]}`} allow="" style={size} />
@@ -179,7 +182,7 @@ export default function DemoFrame({ tab, demo }) {
           </button>
         )}
         {state.mode && (
-          <dialog className={full ? 'demo-win demo-full' : 'demo-win'} ref={dialog} aria-label={demo.name} onCancel={(e) => { e.preventDefault(); leave() }}>
+          <dialog className={full ? 'demo-win demo-full' : 'demo-win'} ref={dialog} aria-label={demo.name} onCancel={(e) => { e.preventDefault(); leave() }} onClose={(e) => { if (modal && !e.currentTarget.open) leave() }}>
             {full && bar}
             {screen}
           </dialog>
