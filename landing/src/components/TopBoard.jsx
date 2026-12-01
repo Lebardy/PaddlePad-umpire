@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TABS, tabFromHash, tabAfterKey } from '../lib/tabs.js'
 import { AUDIENCES } from '../lib/content.js'
+import { DEMOS } from '../lib/demos.js'
 import Icon from './Icon.jsx'
 import LampHeadline from './LampHeadline.jsx'
 import AudiencePanel from './AudiencePanel.jsx'
@@ -61,7 +62,7 @@ export default function TopBoard({ seeIt }) {
         <LampHeadline />
         {TABS.map((t) => (
           <section className="panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} data-audience={t.id} hidden={tab !== t.id} key={t.id}>
-            {t.id === 'see-it' ? seeIt : <AudiencePanel audience={AUDIENCES[t.id]} />}
+            {t.id === 'see-it' ? seeIt : <AudiencePanel audience={AUDIENCES[t.id]} tab={t.id} demo={DEMOS[t.id]} />}
           </section>
         ))}
       </main>

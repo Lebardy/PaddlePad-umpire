@@ -12,6 +12,10 @@
 // ============================================================
 
 export function forwardTarget(place, playerUrl) {
+  // An app being tried, reloaded on one of its inner pages: back to its start.
+  // Its start itself is a real folder; reaching this rule there means it is missing.
+  const demo = place.pathname.match(/^\/demo(?:\/(player|umpire|admin))?(?:\/(.*))?$/)
+  if (demo) return demo[1] && demo[2] ? `/demo/${demo[1]}/` : '/'
   if (!playerUrl) return null
   const home = place.pathname === '/' || place.pathname === '/index.html'
   if (home && !place.standalone) return null

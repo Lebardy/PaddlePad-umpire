@@ -1,11 +1,13 @@
+import DemoFrame from './DemoFrame.jsx'
 import Icon from './Icon.jsx'
 
-// One audience's four facts and its way in. Facts hang in one after
+// One audience's app to try (where there is one), four facts and its way in. Facts hang in one after
 // another each time the panel is shown (the CSS animation restarts when
 // `hidden` lifts).
-export default function AudiencePanel({ audience }) {
+export default function AudiencePanel({ audience, tab, demo }) {
   return (
     <>
+      {demo && <DemoFrame tab={tab} demo={demo} />}
       <div className="facts">
         {audience.facts.map((f, i) => (
           <div className="fact" style={{ '--i': i }} key={f.title}>

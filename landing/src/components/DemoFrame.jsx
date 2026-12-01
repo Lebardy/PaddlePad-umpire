@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { reset, server, serverRun, subscribe } from '../lib/demoServer.js'
+import { EDGE, frameScale } from '../lib/demos.js'
+import { useReducedMotion } from '../lib/hooks.js'
+import Icon from './Icon.jsx'
+import './DemoFrame.css'
+
+const CLOSED = { run: -1, mode: null, people: [], who: 0, ready: {}, off: {}, error: false }
+
+// One app to try. A picture and Try it first; the app and the server it
+// shares with the other demos are fetched only then. It stays running when
+// the tab changes; Reset ends every demo on the page and starts this one anew.
+export default function DemoFrame({ tab, demo }) {
+  const reduced = useReducedMotion()
+  const run = useSyncExternalStore(subscribe, serverRun)
+  const place = useRef(null)
+  const dialog = useRef(null)
+  const tryIt = useRef(null)
+  const frames = useRef({})
+  const [scale, setScale] = useState(null)
+  const [kept, setKept] = useState(CLOSED)
+  const [shown, setShown] = useState(false) // the full-screen panel
+  const [toast, setToast] = useState(0)
+
+  // What is kept belongs to one run of the server; a reset anywhere closes it.
+  const state = kept.run === run ? kept : CLOSED
+  const change = (next) => setKept((was) => (was.run === run ? { ...was, ...(typeof next === 'function' ? next(was) : next) } : was))
+  const full = state.mode === 'full'
+  const open = full ? shown : state.mode === 'page'
+  const { who } = state
+
+  useEffect(() => {
+    // A hidden tab has no room to measure.
+    const measure = () => { if (place.current?.clientWidth) setScale(frameScale({ width: demo.width, room: place.current.clientWidth, screen: window.innerWidth })) }
+    const watch = new ResizeObserver(measure)
+    watch.observe(place.current)
+    return () => watch.disconnect()
+  }, [demo])
+
+  // What the apps say: one has drawn itself, or was asked for something left out.
+  useEffect(() => {
+    const hear = (event) => {
+      if (event.origin !== location.origin) return
+      const i = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === event.source)
+      if (i === undefined || event.data?.demo !== `${demo.app}:${i}`) return
+      // Also after signing out inside it, which starts it again with its signal back.
+      if (event.data.ready) change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false } }))
+      if (event.data.notInDemo) setToast((n) => n + 1)
+    }
+    addEventListener('message', hear)
+    return () => removeEventListener('message', hear)
+  })
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(0), 2500)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  async function show(i, mode = state.mode) {
+    const mine = serverRun()
+    setKept((was) => ({ ...(was.run === mine ? was : CLOSED), run: mine, mode, who: i, error: false }))
+    try {
+      await (await server()).signIn(demo.app, i)
+      setKept((was) => (was.run === mine && !was.people.includes(i) ? { ...was, people: [...was.people, i] } : was))
+    } catch (error) {
+      console.error(error)
+      setKept((was) => (was.run === mine ? { ...was, error: true } : was))
+    }
+  }
+  function press() {
+    if (state.mode) return openFull()
+    const mode = scale === null ? 'full' : 'page'
+    if (mode === 'full') openFull()
+    show(0, mode)
+  }
+  function openFull() {
+    // The browser's Back closes a full-screen demo, so opening adds a step to go back over.
+    history.pushState({ demo: true }, '')
+    setShown(true)
+  }
+  async function startOver() {
+    const mode = state.mode
+    setToast(0)
+    await reset()
+    show(0, mode)
+  }
+  function watchInstead() {
+    if (full) history.back()
+    setTimeout(() => document.querySelector('.watch')?.scrollIntoView(), 100)
+  }
+  function flipSignal() {
+    const off = !state.off[who]
+    frames.current[who]?.contentWindow?.postMessage({ signal: !off }, location.origin)
+    change((was) => ({ off: { ...was.off, [who]: off } }))
+  }
+
+  useEffect(() => {
+    if (!open || !full) return
+    const box = dialog.current
+    box.showModal()
+    const back = () => { setShown(false); requestAnimationFrame(() => tryIt.current?.focus()) }
+    addEventListener('popstate', back)
+    return () => { removeEventListener('popstate', back); if (box.open) box.close() }
+  }, [open, full])
+
+  const bar = (
+    <div className="demo-bar">
+      {full && <button type="button" onClick={() => history.back()}><Icon name="prev" size={20} /><span>Back</span></button>}
+      <span className="sample-chip">Sample</span>
+      <span className="demo-name">{demo.name}</span>
+      {state.mode && demo.people.length > 1 && (
+        <span className="demo-people" role="group" aria-label="Who you are">
+          {demo.people.map((name, i) => <button type="button" key={name} data-short={name[0]} aria-pressed={who === i} onClick={() => show(i)}><Icon name="player" size={20} /><span>{name}</span></button>)}
+        </span>
+      )}
+      {state.mode && demo.signal && (
+        <button type="button" aria-pressed={Boolean(state.off[who])} onClick={flipSignal}><Icon name={state.off[who] ? 'offline' : 'signal'} size={20} /><span>{state.off[who] ? 'Signal off' : 'Signal on'}</span></button>
+      )}
+      {state.mode && <button type="button" onClick={startOver}><Icon name="undo" size={20} /><span>Reset</span></button>}
+    </div>
+  )
+  const size = (inline) => (inline ? { width: demo.width, height: demo.height, transform: `scale(${scale ?? 1})` } : undefined)
+  const screen = (inline) => (
+    <div className={`demo-screen${state.ready[who] ? ' is-ready' : ''}`} style={inline ? { width: demo.width * (scale ?? 1), height: demo.height * (scale ?? 1) } : undefined}>
+      {state.people.map((i) => (
+        <iframe key={`${run}:${i}`} hidden={i !== who} ref={(el) => { if (el) frames.current[i] = el; else delete frames.current[i] }}
+          src={`/demo/${demo.app}/?who=${i}`} title={`${demo.name}, sample, ${demo.people[i]}`} allow="" style={size(inline)} />
+      ))}
+      {!state.ready[who] && <img className="demo-poster" src={`/demo-${demo.app}.webp`} alt="" />}
+      {!state.ready[who] && !state.error && <p className="demo-note" role="status">Starting…</p>}
+      {state.error && (
+        <div className="demo-note" role="alert">
+          <p>Could not start. Check the connection.</p>
+          <button type="button" className="btn amber" onClick={() => show(who)}>Try again</button>
+          <button type="button" className="btn ghost" onClick={watchInstead}>Watch the video</button>
+        </div>
+      )}
+      <p className="demo-toast" role="status">{toast > 0 && 'Not in this demo'}</p>
+    </div>
+  )
+
+  return (
+    <div className={`demo${reduced ? ' still' : ''}`} ref={place} data-demo={tab}>
+      {!full && bar}
+      <div className={`demo-device ${demo.device}`} style={{ maxWidth: demo.width * (scale ?? 1) + EDGE }}>
+        {state.mode === 'page' ? screen(true) : (
+          <button type="button" className="demo-start" ref={tryIt} onClick={press} style={{ aspectRatio: `${demo.width} / ${demo.height}` }} aria-label={`${full ? 'Go back to' : 'Try'} the ${demo.name}`}>
+            <img src={`/demo-${demo.app}.webp`} alt="" width={demo.width} height={demo.height} />
+            <span className="btn amber"><Icon name="play" size={22} />{full ? 'Go back in' : 'Try it'}</span>
+          </button>
+        )}
+      </div>
+      <ul className="demo-hints">
+        {demo.hints.map((h) => <li key={h.text}><Icon name={h.icon} size={22} />{h.text}</li>)}
+      </ul>
+      {full && (
+        <dialog className="demo-full" ref={dialog} aria-label={demo.name} onCancel={(e) => { e.preventDefault(); history.back() }}>
+          {bar}
+          {screen(false)}
+        </dialog>
+      )}
+    </div>
+  )
+}
