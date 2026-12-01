@@ -68,6 +68,19 @@ const start = async () => {
   return until(READY, 20000)
 }
 const inside = (sel, text = '') => js(`(() => { const e = [...${D}.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(text)})); e?.click(); return !!e })()`)
+// What the frame itself draws: every text and every button, as drawn.
+const measure = () => js(`(() => {
+  const root = document.querySelector('.demo')
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && el.getClientRects().length > 0 }
+  const fonts = []
+  for (const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); w.nextNode();) {
+    const el = w.currentNode.parentElement
+    if (w.currentNode.textContent.trim() && seen(el)) fonts.push([w.currentNode.textContent.trim().slice(0, 24), parseFloat(getComputedStyle(el).fontSize)])
+  }
+  const targets = [...root.querySelectorAll('button')].filter(seen).map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)] })
+  return { fonts: Math.min(...fonts.map((f) => f[1])), texts: fonts.length, targets: Math.min(...targets.flatMap((t) => [t[1], t[2]])), count: targets.length, small: fonts.filter((f) => f[1] < 14).concat(targets.filter((t) => t[1] < 44 || t[2] < 44)) }
+})()`)
+const measured = {}
 const bar = (text) => js(`(() => { const e = [...document.querySelectorAll('.demo-bar button')].find((x) => x.textContent.includes(${JSON.stringify(text)})); e?.click(); return !!e })()`)
 const score = () => js(`[...${D}.querySelectorAll('.score-value')].map((e) => e.textContent).join('-')`)
 const left = async (label, sel, text) => {
@@ -82,7 +95,7 @@ await size(1280, 900)
 // Headless reloads its first page once after start-up: open, wait, open again.
 await open(`${PAGE}/`, 4000)
 await open(`${PAGE}/#umpires`, 2500)
-check('nothing of the app is fetched before Try it', events.some((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('/demo/umpire/')), false)
+check('nothing of the app is fetched before Try it', events.some((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('/demo/')), false)
 const from = Date.now()
 check('Try it opens it', await start())
 console.log(`       drawn after ${Date.now() - from} ms`)
@@ -205,24 +218,38 @@ for (const [width, height, mode] of [[320, 640, 'full'], [390, 844, 'full'], [76
     await sleep(300)
     await shot(join(outDir, `umpire-closed-${width}.png`))
   }
+  const closed = await measure()
   await start()
   const got = await js(`(() => {
-    const full = !!document.querySelector('dialog[open]')
+    const full = !!document.querySelector('dialog:modal')
     const d = ${D}.documentElement
     const bar = document.querySelector('.demo-bar')
     return { mode: full ? 'full' : 'page', page: Math.max(0, document.documentElement.scrollWidth - innerWidth), app: Math.max(0, d.scrollWidth - d.clientWidth), bar: Math.max(0, bar.scrollWidth - bar.clientWidth) }
   })()`)
   check(`${width} px: ${mode}, nothing scrolls sideways`, got, { mode, page: 0, app: 0, bar: 0 })
+  check(`${width} px: the bar is one line, its title too`, await js(`[...document.querySelectorAll('.demo-bar')].filter((b) => b.offsetHeight).every((b) => b.offsetHeight < 80 && [...b.querySelectorAll('.demo-name')].every((n) => !n.offsetHeight || n.offsetHeight < 28))`))
   check(`${width} px: never drawn under 70%`, await js(`(() => { const t = ${F}.style.transform; return !t || Number(t.match(/[\\d.]+/)[0]) >= 0.7 })()`))
-  if (mode === 'page') await js(`document.querySelector('.demo').scrollIntoView()`)
+  if (mode === 'page') {
+    await js(`${F}.scrollIntoView({ block: 'start' })`)
+    await sleep(300)
+    check(`${width} px: the Sample chip stays in view, in front, and the app is below the bar`, await js(`(() => {
+      const chip = document.querySelector('.demo-bar .sample-chip'); const r = chip.getBoundingClientRect()
+      const bar = document.querySelector('.demo-bar').getBoundingClientRect(); const top = document.querySelector('.topbar').getBoundingClientRect()
+      return r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === chip && Math.abs(bar.top - top.bottom) < 1 && ${F}.getBoundingClientRect().top >= bar.bottom - 1
+    })()`))
+    if (width === 1024) await shot(join(outDir, 'umpire-page-bar-1024.png'))
+  }
   await sleep(300)
   await shot(join(outDir, `umpire-${width}.png`))
+  const opened = await measure()
+  measured[width] = { closed, opened }
+  check(`${width} px: no text under 14 px and every button at least 44 px, closed and open`, [closed.small, opened.small], [[], []])
   if (mode === 'full') {
     await js('history.back()')
-    check(`${width} px: Back closes it and focus returns to its button`, await until(`!document.querySelector('dialog[open]') && document.activeElement.className === 'demo-start'`, 3000))
+    check(`${width} px: Back closes it and focus returns to its button`, await until(`!document.querySelector('dialog:modal') && document.activeElement.className === 'demo-start'`, 3000))
     if (width === 390) {
       await js(`document.querySelector('.demo-start').click()`)
-      check('going back in finds it as it was', await until(`!!document.querySelector('dialog[open]')`, 3000) && await score(), '7-5')
+      check('going back in finds it as it was', await until(`!!document.querySelector('dialog:modal')`, 3000) && await score(), '7-5')
       await js('history.back()')
       await sleep(400)
     }
@@ -231,9 +258,72 @@ for (const [width, height, mode] of [[320, 640, 'full'], [390, 844, 'full'], [76
 await size(390, 844)
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 1800)
-check('full screen again', await start() && await js(`!!document.querySelector('dialog[open]')`))
+check('full screen again', await start() && await js(`!!document.querySelector('dialog:modal')`))
 await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-check('Escape closes it', await until(`!document.querySelector('dialog[open]')`, 3000))
+check('Escape closes it', await until(`!document.querySelector('dialog:modal')`, 3000))
+
+writeFileSync(join(outDir, 'measure.json'), JSON.stringify(measured, null, 1))
+for (const [width, m] of Object.entries(measured)) console.log(`       ${width} px: smallest text ${m.closed.fonts}/${m.opened.fonts} px, smallest button side ${m.closed.targets}/${m.opened.targets} px (closed/open)`)
+
+console.log('Turned and left')
+await size(390, 844)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+const length0 = await js('history.length')
+await start()
+check('opening full screen adds one step, and one Back closes it', await js('history.length') === length0 + 1 && await js('history.back(), 1') && await until(`!document.querySelector('dialog:modal') && location.hash === '#umpires'`, 3000))
+await js(`document.querySelector('.demo-start').click()`)
+await until(`!!document.querySelector('dialog:modal')`, 3000)
+const page0 = await js('scrollY')
+await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 195, y: 30, deltaX: 0, deltaY: 600 })
+await sleep(500)
+check('while full the page behind does not scroll', [await js('scrollY'), await js(`getComputedStyle(document.documentElement).overflow`)], [page0, 'hidden'])
+await Promise.all(['Escape', 'Escape'].map(() => send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })))
+await sleep(1200)
+check('two quick Escapes go back once and stay on the page', await js(`!document.querySelector('dialog:modal') && location.pathname === '/' && location.hash === '#umpires'`))
+
+await size(1024, 768)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+const length1 = await js('history.length')
+check('on the page at 1024 wide', await start() && await js(`!document.querySelector('dialog:modal')`))
+await js(`${F}.contentWindow.confirm = () => true; ${F}.contentWindow.prompt = () => ''; ${F}.contentWindow.turned = 'same frame'; window.kept = ${F}; 1`)
+await bar('Signal on')
+await point('Into the net', 'Marisol Vergara')
+await sleep(2600)
+const taps = await score()
+check('a point scored with the signal off', await js(`${D}.querySelector('.sync-pill')?.innerText`), 'Offline — 1 saved here')
+await size(768, 1024)
+check('turned upright it goes full screen', await until(`!!document.querySelector('dialog:modal')`, 4000))
+await sleep(500)
+const turned = () => js(`(() => { const f = document.querySelector('.demo-screen iframe:not([hidden])'); const r = f.getBoundingClientRect(); return { same: f === window.kept, alive: f.contentWindow.turned, pill: f.contentDocument.querySelector('.sync-pill')?.innerText, fits: r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, steps: history.length } })()`)
+check('with the same frame, its unsent tap and its score', [await turned(), await score()], [{ same: true, alive: 'same frame', pill: 'Offline — 1 saved here', fits: true, steps: length1 + 1 }, taps])
+await shot(join(outDir, 'umpire-rotated-768.png'))
+await size(1440, 900)
+await sleep(600)
+check('grown wide again it stays full screen, the same frame', [await js(`!!document.querySelector('dialog:modal')`), (await turned()).same, await score()], [true, true, taps])
+await js('history.back()')
+check('one Back closes it', await until(`!document.querySelector('dialog:modal') && location.hash === '#umpires'`, 3000))
+
+console.log('When the server dies or is reset')
+await size(1280, 900)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+await js(`(() => { const Real = window.Worker; window.workers = []; window.Worker = class extends Real { constructor(...a) { super(...a); window.workers.push(this) } } })()`)
+check('started', await start())
+await js(`window.workers[0].dispatchEvent(new ErrorEvent('error', { message: 'Sample crash' }))`)
+check('a server that dies says so, and leaves nothing behind', await until(`document.querySelector('.demo-note')?.innerText.includes('The demo stopped.')`, 3000) && await js(`window.paddlepadDemos === undefined`))
+await shot(join(outDir, 'umpire-stopped.png'))
+await js(`document.querySelector('.demo-note .btn.amber').click()`)
+await sleep(400)
+check('Try again starts a new server and draws the app', await until(READY, 20000) && await js(`window.workers.length`) === 2 && await score(), '7-5')
+await js(`${F}.contentWindow.confirm = () => true; 1`)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+await js(`document.querySelector('.demo-start').click()`)
+await until(`[...document.querySelectorAll('.demo-bar button')].some((b) => b.textContent.includes('Reset'))`, 3000)
+await bar('Reset')
+check('Reset while it is still starting ends it, and one new demo draws', await until(READY, 20000) && await js(`document.querySelectorAll('.demo-screen iframe').length`) === 1 && await js(`Object.keys(window.paddlepadDemos.sessions).length`) === 1 && await score(), '7-5')
 
 console.log('Keyboard')
 await size(1280, 900)
