@@ -8,6 +8,7 @@
 import './env.js'
 import { setClock } from '../clock.js'
 import { answer, signIn, start } from './api.js'
+import { cutOff } from './lock.js'
 
 let people
 
@@ -17,6 +18,8 @@ onmessage = async ({ data, ports }) => {
       setClock(data.start.clock)
       people = data.start.people
       await start(data.start.image)
+      // Its files are in; from here the server has no way out of the page.
+      cutOff(globalThis)
       postMessage({ started: true })
     } catch (error) {
       postMessage({ started: false, error: String(error?.message ?? error) })

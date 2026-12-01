@@ -88,6 +88,18 @@ elapsed = 4000
 localStorage.removeItem('paddlepad.token')
 check('signing out starts the app again', went, ['reload'])
 
+// Signing out within 3 s of starting, after the visitor has tapped, starts it again too; once.
+const tapped = (hasBeenActive) => Object.defineProperty(globalThis, 'navigator', { value: { userActivation: { hasBeenActive } }, configurable: true })
+const signOut = () => { went.length = 0; localStorage.setItem('paddlepad.token', 'tok'); localStorage.removeItem('paddlepad.token'); return went.slice() }
+elapsed = 1000
+tapped(true)
+check('signing out soon after a tap starts the app again', signOut(), ['reload'])
+tapped(false)
+check('a token refused by itself at once, with no tap, does not', signOut(), [])
+tapped(true)
+startDemo(boot)
+check('a token refused at once after that restart does not loop, tap or not', signOut(), [])
+
 const opened = () => { went.length = 0; try { startDemo(boot); return 'ran' } catch { return went.join() } }
 globalThis.location.search = '?who=7'
 // Here top is a foreign page framing our landing page; only the landing page (the parent) may go back.

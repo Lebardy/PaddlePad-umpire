@@ -10,7 +10,8 @@
 // about this; a normal build of them holds no demo code.
 // ============================================================
 
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build, loadConfigFromFile } from 'vite'
@@ -59,7 +60,7 @@ async function buildApp(name) {
       ...config.define,
       'import.meta.env.VITE_API_URL': JSON.stringify('https://api.demo.invalid'),
       'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(''),
-      'import.meta.env.VITE_PLAYER_APP_URL': JSON.stringify('https://play.paddlepad.app'),
+      'import.meta.env.VITE_PLAYER_APP_URL': JSON.stringify('https://paddlepad.app/demo'),
     },
     build: { ...config.build, outDir, emptyOutDir: true, modulePreload: { polyfill: false } },
   })
@@ -75,8 +76,14 @@ async function buildServer() {
       { find: /^express$/, replacement: part('express.js') }, { find: /^pg$/, replacement: part('pg.js') }, { find: /^jsonwebtoken$/, replacement: part('jwt.js') },
       { find: /^(cors|web-push)$/, replacement: part('node.js') }, { find: /^node:crypto$/, replacement: part('crypto.js') }, { find: /^node:(fs\/promises|path|url|util)$/, replacement: part('node.js') },
     ] },
-    build: { target: 'esnext', outDir: join(OUT, 'server'), emptyOutDir: true, modulePreload: false, rollupOptions: { input: part('worker.js'), output: { entryFileNames: 'worker.js' }, preserveEntrySignatures: false } },
+    build: { target: 'esnext', outDir: join(OUT, 'server'), emptyOutDir: true, modulePreload: false, rollupOptions: { input: part('worker.js'), output: { entryFileNames: 'worker-[hash].js' }, preserveEntrySignatures: false } },
   })
+}
+
+// PGlite's own licence and notices go out with the server files that hold it.
+function copyNotices() {
+  const from = join(here, '..', 'node_modules', '@electric-sql', 'pglite')
+  for (const name of readdirSync(from).filter((f) => /^(licen[cs]e|notice)/i.test(f))) copyFileSync(join(from, name), join(OUT, 'server', `pglite-${name}`))
 }
 
 async function buildEvening() {
@@ -85,17 +92,24 @@ async function buildEvening() {
   await writeTables(database, evening.tables)
   const image = await database.dumpDataDir('gzip')
   await database.close()
-  writeFileSync(join(OUT, 'evening.bin'), Buffer.from(await image.arrayBuffer()))
-  // What the page needs before the server is up.
-  writeFileSync(join(OUT, 'evening.json'), JSON.stringify({ at: evening.at, people: { umpire: evening.umpire.people } }))
+  // What the page needs before the server is up, and the names of this build's files, so a browser never mixes two builds.
+  // The version is made from what is in them: the same demos, the same version.
+  const bytes = Buffer.from(await image.arrayBuffer())
+  const hash = createHash('sha256').update(bytes)
+  for (const file of readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).sort()) hash.update(file).update(readFileSync(file))
+  const version = hash.digest('hex').slice(0, 10)
+  const worker = readdirSync(join(OUT, 'server')).find((f) => f.startsWith('worker-'))
+  writeFileSync(join(OUT, `evening-${version}.bin`), bytes)
+  writeFileSync(join(OUT, 'evening.json'), JSON.stringify({ version, worker, at: evening.at, people: { umpire: evening.umpire.people } }))
 }
 
 export async function buildDemos() {
   rmSync(OUT, { recursive: true, force: true })
   mkdirSync(OUT, { recursive: true })
-  await buildEvening()
   await buildServer()
+  copyNotices()
   for (const name of Object.keys(APPS)) await buildApp(name)
+  await buildEvening()
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

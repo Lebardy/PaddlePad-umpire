@@ -56,6 +56,8 @@ const bare = await openDatabase()
 await bare.exec(schema)
 await writeTables(bare, { admin_activity: [], players: [] })
 check('an empty identity table starts at 1', (await bare.query("INSERT INTO admin_activity (action, summary) VALUES ('t', 'x') RETURNING id")).rows[0].id, '1')
+await writeTables(bare, { admin_activity: [{ id: 1, action: 't', summary: 'one' }, { id: 2, action: 'u', summary: 'two', admin_id: ids.admin }] })
+check('rows may have different columns: each keeps its own, and what no row has takes its default', (await bare.query('SELECT admin_id FROM admin_activity ORDER BY id')).rows.map((r) => r.admin_id), [null, ids.admin])
 await bare.close()
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { crashed, reset, server, serverRun, subscribe } from '../lib/demoServer.js'
+import { crashed, downloaded, reset, server, serverRun, subscribe } from '../lib/demoServer.js'
 import { EDGE, frameScale } from '../lib/demos.js'
 import { useReducedMotion } from '../lib/hooks.js'
 import Icon from './Icon.jsx'
 import './DemoFrame.css'
 
-const CLOSED = { run: -1, mode: null, people: [], who: 0, ready: {}, off: {}, error: false }
+// error: false, 'download' (its files did not arrive) or 'other'. tries: how often each person's frame was loaded anew.
+const CLOSED = { run: -1, mode: null, people: [], who: 0, ready: {}, off: {}, error: false, tries: {} }
 
 // One app to try. A picture and Try it first; the app and the server it
 // shares with the other demos are fetched only then. It stays running when
@@ -56,12 +57,23 @@ export default function DemoFrame({ tab, demo }) {
       const i = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === event.source)
       if (i === undefined || event.data?.demo !== `${demo.app}:${i}`) return
       // Also after signing out inside it, which starts it again with its signal back.
-      if (event.data.ready) change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false } }))
+      // A frame that draws late takes the error away.
+      if (event.data.ready) change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false }, error: Number(i) === was.who ? false : was.error }))
       if (event.data.notInDemo) setToast((n) => n + 1)
     }
     addEventListener('message', hear)
     return () => removeEventListener('message', hear)
   })
+
+  // A frame that has drawn nothing in 30 s did not load: say so, and keep it, for it may still draw. It is counted for
+  // the person shown only: back from another person to one still not drawn, the 30 s start again.
+  const waiting = state.people.includes(who) && !state.ready[who] && !state.error && !stopped
+  const tries = state.tries[who] ?? 0
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setTimeout(() => setKept((was) => (was.run === run ? { ...was, error: 'other' } : was)), 30_000)
+    return () => clearTimeout(timer)
+  }, [waiting, who, run, tries])
 
   useEffect(() => {
     if (!toast) return
@@ -73,11 +85,12 @@ export default function DemoFrame({ tab, demo }) {
     const mine = serverRun()
     setKept((was) => ({ ...(was.run === mine ? was : CLOSED), run: mine, mode, who: i, error: false }))
     try {
-      await (await server()).signIn(demo.app, i)
-      setKept((was) => (was.run === mine && !was.people.includes(i) ? { ...was, people: [...was.people, i] } : was))
+      const running = await server()
+      await running.signIn(demo.app, i)
+      setKept((was) => (was.run === mine && !was.people.includes(i) ? { ...was, version: running.version, people: [...was.people, i] } : was))
     } catch (error) {
       if (mine === serverRun()) console.error(error)
-      setKept((was) => (was.run === mine ? { ...was, error: true } : was))
+      setKept((was) => (was.run === mine ? { ...was, error: error?.download ? 'download' : 'other' } : was))
     }
   }
   function press() {
@@ -100,10 +113,14 @@ export default function DemoFrame({ tab, demo }) {
     leaving.current = true
     history.back()
   }
-  async function startOver(i = 0) {
+  // The frame of the person shown, loaded anew; the evening goes on.
+  function again() {
+    change((was) => ({ error: false, tries: { ...was.tries, [who]: (was.tries[who] ?? 0) + 1 } }))
+  }
+  function startOver(i = 0) {
     const mode = state.mode
     setToast(0)
-    await reset()
+    reset()
     show(i, mode)
   }
   function watchInstead() {
@@ -155,15 +172,15 @@ export default function DemoFrame({ tab, demo }) {
   const screen = (
     <div className={`demo-screen${state.ready[who] ? ' is-ready' : ''}${stopped ? ' is-stopped' : ''}`} style={page ? { width: demo.width * (scale ?? 1), height: demo.height * (scale ?? 1) } : undefined}>
       {state.people.map((i) => (
-        <iframe key={`${run}:${i}`} hidden={i !== who} ref={(el) => { if (el) frames.current[i] = el; else delete frames.current[i] }}
-          src={`/demo/${demo.app}/?who=${i}`} title={`${demo.name}, sample, ${demo.people[i]}`} allow="" style={size} />
+        <iframe key={`${run}:${i}:${state.tries[i] ?? 0}`} hidden={i !== who} ref={(el) => { if (el) frames.current[i] = el; else delete frames.current[i] }}
+          src={`/demo/${demo.app}/?who=${i}&v=${state.version}`} title={`${demo.name}, sample, ${demo.people[i]}`} allow="" style={size} />
       ))}
       {!state.ready[who] && <img className="demo-poster" src={`/demo-${demo.app}.webp`} alt="" />}
-      {!state.ready[who] && !state.error && <p className="demo-note" role="status">Starting…</p>}
+      {!state.ready[who] && !state.error && <p className="demo-note" role="status">{downloaded() ? 'Starting…' : 'Starting… 11 MB the first time'}</p>}
       {(state.error || stopped) && (
         <div className="demo-note" role="alert">
-          <p>{stopped ? 'The demo stopped.' : 'Could not start. Check the connection.'}</p>
-          <button type="button" className="btn amber" onClick={() => (stopped ? startOver(who) : show(who))}>Try again</button>
+          <p>{stopped ? 'The demo stopped.' : state.error === 'download' ? 'Could not start. Check the connection.' : 'Could not start.'}</p>
+          <button type="button" className="btn amber" onClick={() => (stopped ? startOver(who) : state.people.includes(who) ? again() : show(who))}>Try again</button>
           <button type="button" className="btn ghost" onClick={watchInstead}>Watch the video</button>
         </div>
       )}

@@ -46,6 +46,7 @@ export async function answer({ method, url, token, body }) {
 export async function signIn(app, person) {
   const auth = await import('../../../server/src/auth.js')
   const token = { umpire: auth.signToken }[app](person)
-  const { body: me } = await answer({ method: 'GET', url: '/auth/me', token })
+  const { status, body: me } = await answer({ method: 'GET', url: '/auth/me', token })
+  if (status !== 200) throw new Error(me?.error ?? 'No such person in the evening')
   return { token, me }
 }

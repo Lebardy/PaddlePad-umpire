@@ -43,8 +43,16 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   setClock(demos.clock)
   const local = new MemoryStorage()
   for (const [key, value] of Object.entries(storage(session))) local.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
-  // A token refused at once would reload forever, so only a demo that has run a while starts again.
-  local.onRemove = (key) => { if (key === tokenKey && performance.now() - started > 3000) location.reload() }
+  // A token refused at once would reload forever, so within 3 s only a visitor who has tapped starts it again, and only once.
+  const restarted = window.name === 'demo-restarted'
+  window.name = ''
+  local.onRemove = (key) => {
+    if (key !== tokenKey) return
+    const soon = performance.now() - started <= 3000
+    if (soon && (restarted || !navigator.userActivation?.hasBeenActive)) return
+    if (soon) window.name = 'demo-restarted'
+    location.reload()
+  }
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
 

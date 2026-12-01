@@ -38,6 +38,7 @@ check('an app being tried, reloaded inside, goes back to its start', forwardTarg
 check('its query goes too', forwardTarget(at('/demo/player/matches/1', { search: '?a=1', hash: '#b' }), PLAY), '/demo/player/')
 check('a demo that is not built opens this page, not itself again', forwardTarget(at('/demo/umpire/'), PLAY), '/')
 check('no such demo opens this page', forwardTarget(at('/demo/nope'), PLAY), '/')
+check('a claim link made inside a demo (its QR, Copy link) opens this page', forwardTarget(at('/demo/claim/AB12'), PLAY), '/')
 check('/demo alone opens this page', forwardTarget(at('/demo'), PLAY), '/')
 check('a player path that only starts alike still forwards', forwardTarget(at('/demonstration'), PLAY), `${PLAY}/demonstration`)
 

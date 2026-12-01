@@ -40,20 +40,34 @@ await new Promise((r) => (ws.onopen = r))
 let seq = 0
 const waiting = new Map()
 const events = []
+const held = [] // requests the walk is holding back (see hold)
 ws.onmessage = (m) => {
   const msg = JSON.parse(m.data)
   if (msg.id) { waiting.get(msg.id)?.(msg.result ?? msg); waiting.delete(msg.id) } else events.push(msg)
+  if (msg.method === 'Fetch.requestPaused') held.push(msg.params.requestId)
+  // A worker is watched like the page, so a request it makes is seen too.
+  if (msg.method === 'Target.attachedToTarget') {
+    const sessionId = msg.params.sessionId
+    send('Network.enable', {}, sessionId).then(() => send('Runtime.runIfWaitingForDebugger', {}, sessionId))
+  }
 }
-const send = (method, params = {}) => new Promise((r) => { const id = ++seq; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })) })
+const send = (method, params = {}, sessionId) => new Promise((r) => { const id = ++seq; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params, sessionId })) })
 const js = async (expression) => {
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })
   if (r.exceptionDetails) console.log('  JS ERROR', JSON.stringify(r.exceptionDetails.exception?.description ?? r.exceptionDetails).slice(0, 300))
   return r.result?.value
 }
 for (const domain of ['Page', 'Runtime', 'Network', 'Log']) await send(`${domain}.enable`)
+await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true })
 const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 })
 const open = async (url, wait = 1500) => { await send('Page.navigate', { url }); await sleep(wait) }
 const shot = async (file, params = {}) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...params })).data, 'base64'))
+// The app's files held back, to make a frame that does not draw; let go, they arrive late.
+const hold = (urlPattern = '*/demo/umpire/assets/*') => send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Request' }] })
+const letGo = async () => {
+  await Promise.all(held.splice(0).map((requestId) => send('Fetch.continueRequest', { requestId })))
+  await send('Fetch.disable')
+}
 const until = async (expression, ms = 8000) => {
   for (let t = 0; t < ms; t += 200) { if (await js(expression)) return true; await sleep(200) }
   return false
@@ -99,6 +113,11 @@ check('nothing of the app is fetched before Try it', events.some((e) => e.method
 const from = Date.now()
 check('Try it opens it', await start())
 console.log(`       drawn after ${Date.now() - from} ms`)
+const version = await js(`fetch('/demo/evening.json').then((r) => r.json()).then((j) => j.version)`)
+const asked = (part) => events.filter((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes(part))
+const sentWith = (part) => { const id = asked(part)[0]?.params.requestId; const more = events.find((e) => e.method === 'Network.requestWillBeSentExtraInfo' && e.params.requestId === id); return Object.entries(more?.params.headers ?? {}).find(([name]) => name.toLowerCase() === 'cache-control')?.[1] }
+check('the sample is asked for anew each time, by the build’s own file name', [sentWith('/demo/evening.json'), asked(`/demo/evening-${version}.bin`).length], ['max-age=0', 1])
+check('the frame carries the build’s version, so it comes from the same build', await js(`${F}.src.endsWith('&v=${version}')`))
 await js(`${F}.contentWindow.confirm = () => true; ${F}.contentWindow.prompt = () => ''; 1`)
 check('on a match at 7-5', await score(), '7-5')
 await js(`document.querySelector('.demo').scrollIntoView()`)
@@ -143,9 +162,11 @@ await inside('.link-btn', 'Change')
 await sleep(300)
 await js(`(() => { const i = ${D}.querySelector('.account-form input'); Object.getOwnPropertyDescriptor(${F}.contentWindow.HTMLInputElement.prototype, 'value').set.call(i, 'Another Name'); i.dispatchEvent(new (${F}.contentWindow.Event)('input', { bubbles: true })) })()`)
 await left('changing the account', '.account-form button[type=submit]', '')
+const device = await js(`${F}.contentWindow.localStorage.getItem('paddlepad.deviceId')`)
 await inside('.sign-out')
 // Signed in again on the same evening: the finished match is still finished.
 check('signing out starts it again, on the same evening', await until(`${D}?.querySelectorAll('.score-value').length === 2`) && await score(), '7-11')
+check('on the same device: no “on another device” after signing out', [device, await js(`${F}.contentWindow.localStorage.getItem('paddlepad.deviceId')`)], ['"demo-0"', '"demo-0"'])
 
 console.log('Two umpires')
 await bar('Reset')
@@ -185,11 +206,11 @@ check('a demo that does not exist opens the page', await js('location.pathname')
 
 console.log('When it cannot start')
 await size(390, 844)
-await send('Network.setBlockedURLs', { urls: ['*/demo/evening.bin'] })
+await send('Network.setBlockedURLs', { urls: ['*/demo/evening*.bin'] })
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 1800)
 await js(`document.querySelector('.demo-start').click()`)
-check('it says so, with a way on', await until(`document.querySelector('.demo-note')?.innerText.includes('Could not start') && document.querySelectorAll('.demo-note button').length === 2`))
+check('a failed download says so and to check the connection, with a way on', await until(`document.querySelector('.demo-note')?.innerText.startsWith('Could not start. Check the connection.') && document.querySelectorAll('.demo-note button').length === 2`))
 await shot(join(outDir, 'umpire-could-not-start.png'))
 await send('Network.setBlockedURLs', { urls: [] })
 await js(`document.querySelector('.demo-note button').click()`)
@@ -203,9 +224,67 @@ await js(`(() => { const Real = window.Worker; window.failSignIn = true
     if (window.failSignIn && data?.signIn) { window.failSignIn = false; setTimeout(() => this.onmessage({ data: { signedIn: data.signIn.id, error: 'Sample failure' } }), 50) } else super.postMessage(data, ...rest)
   } } })()`)
 await js(`document.querySelector('.demo-start').click()`)
-check('a sign-in that fails says so, and keeps no session', await until(`document.querySelector('.demo-note')?.innerText.includes('Could not start')`) && await js(`Object.keys(window.paddlepadDemos.sessions).length`), 0)
+check('a sign-in that fails says so, without blaming the connection, and keeps no session', await until(`document.querySelector('.demo-note')?.innerText.startsWith('Could not start.')`) && await js(`[document.querySelector('.demo-note').innerText.includes('connection'), document.querySelectorAll('.demo-note button').length, Object.keys(window.paddlepadDemos.sessions).length]`), [false, 2, 0])
+await shot(join(outDir, 'umpire-could-not-start-plain.png'))
 await js(`document.querySelector('.demo-note .btn.amber').click()`)
 check('and Try again asks again', await until(READY, 20000))
+events.length = 0
+
+console.log('An iPhone')
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+await send('Emulation.setUserAgentOverride', { userAgent: IPHONE })
+await size(390, 844)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 2500)
+check('it gets a line and an icon, and no Try it', await js(`(() => { const n = [...document.querySelectorAll('.note')].find((e) => e.textContent.includes('Try the apps')); return [n?.textContent.trim(), !!n?.querySelector('svg'), !!document.querySelector('.demo-start'), !!document.querySelector('.demo')] })()`), ['Try the apps on a laptop, tablet or Android phone.', true, false, false])
+check('and fetches nothing of the demo, not even its picture', events.filter((e) => e.method === 'Network.requestWillBeSent' && /\/demo/.test(e.params.request.url)).map((e) => e.params.request.url), [])
+check('nothing scrolls sideways', await js(`document.documentElement.scrollWidth - innerWidth <= 0`))
+await js(`document.querySelector('.note').scrollIntoView({ block: 'center' })`)
+await sleep(300)
+await shot(join(outDir, 'iphone-line-390.png'))
+await send('Emulation.setUserAgentOverride', { userAgent: '' })
+events.length = 0
+
+console.log('Starting, and a frame that does not draw')
+for (const width of [320, 390]) {
+  await size(width, 740)
+  await open(`${PAGE}/`, 800)
+  await open(`${PAGE}/#umpires`, 1800)
+  await hold('*/demo/evening-*')
+  await js(`document.querySelector('.demo-start').click()`)
+  check(`${width} px: it says what it will take, and fits`, await until(`document.querySelector('.demo-note')?.innerText === 'Starting… 11 MB the first time'`) && await js(`(() => { const n = document.querySelector('.demo-note'); const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && n.scrollWidth <= n.clientWidth + 1 })()`))
+  await sleep(300)
+  await shot(join(outDir, `umpire-starting-${width}.png`))
+  await letGo()
+  check(`${width} px: and then it draws`, await until(READY, 20000))
+}
+await size(1280, 900)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+await hold()
+await js(`document.querySelector('.demo-start').click()`)
+const waited = Date.now()
+await until(`!!document.querySelector('.demo-screen iframe')`, 5000)
+check('a frame that has not drawn is not given up on at 20 s', !await until(`document.querySelector('.demo-note')?.innerText.includes('Could not start')`, 22000))
+check('but is at 30 s, saying so plainly', await until(`document.querySelector('.demo-note')?.innerText.startsWith('Could not start.')`, 12000) && await js(`document.querySelector('.demo-note').innerText.includes('connection')`) === false)
+console.log(`       given up after ${Date.now() - waited} ms`)
+await shot(join(outDir, 'umpire-did-not-draw.png'))
+await letGo()
+check('if it draws late the error goes', await until(READY, 20000) && await js(`!document.querySelector('.demo-note')`))
+await bar('Reset')
+await until(`!!document.querySelector('.demo-screen iframe')`, 5000)
+check('a second start in the same page does not say 11 MB again', await js(`document.querySelector('.demo-note')?.innerText`), 'Starting…')
+await until(READY, 20000)
+await hold()
+await bar('Reset')
+await until(`!!document.querySelector('.demo-screen iframe')`, 5000)
+check('another frame that does not draw ends in the error again', await until(`document.querySelector('.demo-note')?.innerText.startsWith('Could not start.')`, 34000))
+await js(`window.first = ${F}; window.demos = window.paddlepadDemos; 1`)
+await js(`document.querySelector('.demo-note .btn.amber').click()`)
+await sleep(500)
+check('Try again loads that frame anew, on the same evening', await js(`[${F} !== window.first, window.paddlepadDemos === window.demos, document.querySelectorAll('.demo-screen iframe').length, document.querySelector('.demo-note')?.innerText]`), [true, true, 1, 'Starting…'])
+await letGo()
+check('and it draws', await until(READY, 20000) && await score(), '7-5')
 events.length = 0
 
 console.log('Sizes')
@@ -277,7 +356,7 @@ await until(`!!document.querySelector('dialog:modal')`, 3000)
 const page0 = await js('scrollY')
 await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 195, y: 30, deltaX: 0, deltaY: 600 })
 await sleep(500)
-check('while full the page behind does not scroll', [await js('scrollY'), await js(`getComputedStyle(document.documentElement).overflow`)], [page0, 'hidden'])
+check('while full the page behind does not scroll, nor bounce', [await js('scrollY'), await js(`getComputedStyle(document.documentElement).overflow`), await js(`getComputedStyle(document.documentElement).overscrollBehavior`)], [page0, 'hidden', 'none'])
 await Promise.all(['Escape', 'Escape'].map(() => send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })))
 await sleep(1200)
 check('two quick Escapes go back once and stay on the page', await js(`!document.querySelector('dialog:modal') && location.pathname === '/' && location.hash === '#umpires'`))
@@ -341,6 +420,28 @@ await until(`[...document.querySelectorAll('.demo-bar button')].some((b) => b.te
 await bar('Reset')
 check('Reset while it is still starting ends it, and one new demo draws', await until(READY, 20000) && await js(`document.querySelectorAll('.demo-screen iframe').length`) === 1 && await js(`Object.keys(window.paddlepadDemos.sessions).length`) === 1 && await score(), '7-5')
 
+console.log('Reset')
+await size(390, 844)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+await js(`(() => { const Real = window.Worker; window.workers = []; window.Worker = class extends Real { constructor(...a) { super(...a); window.workers.push(this) } } })()`)
+check('full screen, started', await start())
+await js(`${F}.contentWindow.confirm = () => true; 1`)
+await point('Put-away', 'Lourdes Quiambao')
+const resetButton = `[...document.querySelectorAll('.demo-bar button')].find((x) => x.textContent.includes('Reset'))`
+await js(`window.box = document.querySelector('dialog'); window.shut = 0; window.box.addEventListener('close', () => window.shut++); window.steps = history.length; window.top0 = scrollY; window.resetButton = ${resetButton}; window.resetButton.focus(); window.resetButton.click(); 1`)
+check('Reset in full screen: the dialog, the history step, the scroll and the focus stay as they were', await until(READY, 20000) && await js(`[document.querySelector('dialog') === window.box, !!document.querySelector('dialog:modal'), window.shut, history.length === window.steps, scrollY === window.top0, document.activeElement === window.resetButton]`), [true, true, 0, true, true, true])
+check('and starts it anew', await score(), '7-5')
+await js(`window.resetButton.click(); window.resetButton.click(); 1`)
+await sleep(1500)
+check('Reset twice quickly: one new demo, one session, and it draws', await until(READY, 20000) && await js(`[document.querySelectorAll('.demo-screen iframe').length, Object.keys(window.paddlepadDemos.sessions).length, !!document.querySelector('.demo-note')]`), [1, 1, false])
+check('with a score of 7-5 again', await score(), '7-5')
+await js(`window.resetButton.click(); window.workers.at(-2).dispatchEvent(new ErrorEvent('error', { message: 'Sample late crash' })); 1`)
+await sleep(300)
+check('Reset, then the old server dies: nothing is said, and the new one draws', await until(READY, 20000) && await js(`[!document.querySelector('.demo-note'), !!window.paddlepadDemos]`), [true, true])
+await js('history.back()')
+await until(`!document.querySelector('dialog:modal')`, 3000)
+
 console.log('Keyboard')
 await size(1280, 900)
 await open(`${PAGE}/`, 800)
@@ -353,8 +454,11 @@ const bad = events.filter((e) => (e.method === 'Runtime.exceptionThrown' && !/on
   || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')
   || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/connect-src|violates the following Content Security Policy/.test(e.params.entry.text)))
 check('no errors in the console', bad.map((e) => JSON.stringify(e.params).slice(0, 160)), [])
+await js(`new Worker(URL.createObjectURL(new Blob(["fetch('https://worker-probe.invalid/x').catch(() => {})"])))`)
+await sleep(1000)
+check('the walk sees a request made inside a worker', events.some((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.startsWith('https://worker-probe.invalid/')))
 const outside = events.filter((e) => e.method === 'Network.requestWillBeSent').map((e) => e.params.request.url)
-  .filter((u) => !u.startsWith(`${PAGE}/`) && !/^(data|blob|about):/.test(u) && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u))
+  .filter((u) => !u.startsWith(`${PAGE}/`) && !u.startsWith('https://worker-probe.invalid/') && !/^(data|blob|about):/.test(u) && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u))
 check('no request to anywhere but the page and the fonts', [...new Set(outside)].slice(0, 5), [])
 
 if (posters === '--posters') {

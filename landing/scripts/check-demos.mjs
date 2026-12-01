@@ -5,7 +5,8 @@
 //   node landing/scripts/check-demos.mjs
 // ============================================================
 
-import { DEMOS, frameScale } from '../src/lib/demos.js'
+import { readFileSync } from 'node:fs'
+import { DEMOS, canTry, frameScale } from '../src/lib/demos.js'
 
 let pass = 0
 let fail = 0
@@ -24,6 +25,20 @@ check('exactly 70% stays on the page', frameScale({ width: 1000, room: 724, scre
 check('a phone always opens full screen', frameScale({ width: 390, room: 690, screen: 699 }), null)
 check('three hints each, every one with an icon', Object.values(DEMOS).map((d) => d.hints.filter((h) => h.icon && h.text).length), Object.values(DEMOS).map(() => 3))
 check('never says club', /club/i.test(JSON.stringify(DEMOS)), false)
+
+const AGENTS = {
+  iPhone: ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', false],
+  iPod: ['Mozilla/5.0 (iPod touch; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 Version/15.0 Mobile/15E148 Safari/604.1', false],
+  iPad: ['Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', true],
+  'iPad that says Mac': ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', true],
+  Android: ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', true],
+  Windows: ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', true],
+  Linux: ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', true],
+}
+for (const [name, [agent, can]] of Object.entries(AGENTS)) check(`${name} ${can ? 'can' : 'cannot'} try the apps`, canTry(agent), can)
+
+const evening = JSON.parse(readFileSync(new URL('../demo/evening/evening.json', import.meta.url), 'utf8'))
+check('the umpire demo’s people are the evening’s umpires, first names, in order', DEMOS.umpires.people, evening.umpire.people.map((p) => p.name.split(' ')[0]))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

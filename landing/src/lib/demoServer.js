@@ -7,12 +7,16 @@
 let current = null
 let run = 0
 let crash = -1
+let quit = () => {} // ends the server that is starting or running
+let fetched = false
 const listeners = new Set()
 const tell = () => { for (const fn of listeners) fn() }
 
 export const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn) }
 /** Which server this is: goes up at every reset, so frames of the last one go. */
 export const serverRun = () => run
+/** Its files have come once in this page; a start after that finds them kept. */
+export const downloaded = () => fetched
 /** The run whose server died on its own, after it had started; frames of it say so. */
 export const crashed = () => crash
 
@@ -20,13 +24,24 @@ async function begin(own) {
   const mine = run
   // The real clock, taken once; the server and every frame count from it.
   const began = Date.now()
-  const get = async (file) => {
-    const answer = await fetch(`/demo/${file}`)
-    if (!answer.ok) throw new Error(`The demo’s files did not arrive (${answer.status}).`)
-    return answer
+  const stopped = new AbortController()
+  quit = () => stopped.abort(new Error('The demo was ended.'))
+  // A file that does not arrive is told apart from a start that failed after it came.
+  const get = async (file, read, options) => {
+    try {
+      const answer = await fetch(`/demo/${file}`, { signal: stopped.signal, ...options })
+      if (!answer.ok) throw new Error(`The demo’s files did not arrive (${answer.status}).`)
+      return await answer[read]()
+    } catch (error) {
+      throw stopped.signal.aborted ? error : Object.assign(error, { download: true })
+    }
   }
-  const [about, image] = await Promise.all([get('evening.json').then((r) => r.json()), get('evening.bin').then((r) => r.blob())])
-  const worker = new Worker('/demo/server/worker.js', { type: 'module' })
+  // Asked anew each time, so after a deploy the rest comes from the same build and not from the browser's cache.
+  const about = await get('evening.json', 'json', { cache: 'no-cache' })
+  const image = await get(`evening-${about.version}.bin`, 'blob')
+  stopped.signal.throwIfAborted()
+  fetched = true
+  const worker = new Worker(`/demo/server/${about.worker}`, { type: 'module' })
   const clock = { at: Date.parse(about.at), began }
   const demos = { clock, sessions: {} }
   const signing = new Map()
@@ -49,8 +64,10 @@ async function begin(own) {
   let started = false
   try {
     await new Promise((done, stop) => {
+      stopped.signal.addEventListener('abort', () => stop(stopped.signal.reason))
       worker.onerror = (event) => {
-        const error = new Error(event.message || 'The server stopped.')
+        // No message: the worker's own file did not load.
+        const error = Object.assign(new Error(event.message || 'The server stopped.'), { download: !event.message && !started })
         if (!started) return stop(error)
         end(error)
         if (own()) current = null
@@ -68,15 +85,16 @@ async function begin(own) {
       }
       worker.postMessage({ start: { clock, image, people: about.people } })
     })
-    // Reset came while it was starting: this one is not wanted any more.
-    if (run !== mine) throw new Error('The demo was ended.')
+    stopped.signal.throwIfAborted()
   } catch (error) {
     end(error)
     throw error
   }
+  stopped.signal.addEventListener('abort', () => end())
   window.paddlepadDemos = demos
   addEventListener('message', onHello)
   return {
+    version: about.version,
     async signIn(app, who) {
       const key = `${app}:${who}`
       if (demos.sessions[key]) return
@@ -85,7 +103,6 @@ async function begin(own) {
       const session = await new Promise((done, stop) => { signing.set(id, { done, stop }); worker.postMessage({ signIn: { id, app, who } }) })
       demos.sessions[key] = session
     },
-    end: () => end(),
   }
 }
 
@@ -100,10 +117,9 @@ export function server() {
 }
 
 /** Ends this evening and everything done in it; the next Try it starts a new one. */
-export async function reset() {
-  const ending = current
+export function reset() {
+  quit()
   current = null
   run += 1
   tell()
-  await ending?.then((s) => s.end(), () => {})
 }

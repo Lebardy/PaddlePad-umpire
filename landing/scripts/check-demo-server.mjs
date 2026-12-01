@@ -126,6 +126,16 @@ check('a hung one answers 504', (await hung).status, 504)
 check('the next does not see what it wrote', (await get(first, '/players')).players.some((x) => x.name === 'Ghost Row'), false)
 check('and no transaction is open', await clear())
 
+check('signing in as someone who is not in the evening throws', await signIn('umpire', { id: '00000000-0000-4000-8000-000000000999', name: 'Nobody' }).then(() => 'signed in', () => 'refused'), 'refused')
+
+// After it has started, the server has no way out of the page.
+const { cutOff } = await import('../demo/server/lock.js')
+const scope = { fetch: () => 'sent', XMLHttpRequest: class {}, WebSocket: class {}, EventSource: class {}, importScripts: () => 'loaded' }
+cutOff(scope)
+const reaches = async (name, ...args) => { try { await (name === 'fetch' || name === 'importScripts' ? scope[name](...args) : new scope[name]('x')); return 'reached' } catch { return 'refused' } }
+check('fetch is refused', await reaches('fetch', 'https://example.invalid/'), 'refused')
+check('XMLHttpRequest, WebSocket, EventSource and importScripts too', [await reaches('XMLHttpRequest'), await reaches('WebSocket'), await reaches('EventSource'), await reaches('importScripts', 'x.js')], ['refused', 'refused', 'refused', 'refused'])
+
 // A request that never answers must not freeze the ones behind it.
 const order = []
 let running = 0

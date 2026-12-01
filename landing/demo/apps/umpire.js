@@ -12,6 +12,8 @@ startDemo({
   tokenKey: 'paddlepad.token',
   storage: ({ token, me }) => ({
     'paddlepad.token': token,
+    // The same device after signing out, or its own match would look taken by another.
+    'paddlepad.deviceId': JSON.stringify(`demo-${first ? 0 : 1}`),
     'paddlepad.umpire': me.umpire,
     'paddlepad.umpire.guideDismissed': '1',
     // As the page's own See it pictures show it, whatever the visitor's system prefers.

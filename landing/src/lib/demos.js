@@ -20,6 +20,9 @@ export const EDGE = 24
 export const SMALLEST = 0.7
 const NARROW = 700
 
+/** An iPhone gives a page too little memory for the server; it gets a line instead. */
+export const canTry = (ua = navigator.userAgent) => !/iPhone|iPod/.test(ua)
+
 /** Full size or smaller, never larger; null where it would be under 70%, or on a phone, and opens full screen instead. */
 export function frameScale({ width, room, screen }) {
   if (screen < NARROW) return null
