@@ -17,7 +17,7 @@ function check(label, actual, expected = true) {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : `\n       expected ${JSON.stringify(expected)}\n       got      ${JSON.stringify(actual)}`}`)
 }
 const text = readFileSync(new URL('../demo/evening/evening.json', import.meta.url), 'utf8')
-const { at, umpire, player, tonightJob, tables } = JSON.parse(text)
+const { at, umpire, player, tonightJob, filmed: shown, tables } = JSON.parse(text)
 check('it starts on the evening of 5 December 2026 in Manila', at, '2026-12-05T10:40:00.000Z')
 check('under 2 MB', text.length < 2_000_000)
 check('every email address is an example', (text.match(/[\w.]+@[\w.]+/g) ?? []).filter((e) => !e.endsWith('@example.com')), [])
@@ -32,7 +32,20 @@ check('two umpires, at one place', [umpire.people.map((p) => p.name), tables.ump
 check('it opens on a match that is in it', tables.matches.some((m) => m.id === umpire.view.matchId && m.session_id === umpire.view.sessionId && m.status === 'in_progress'))
 check('everyone has played', tables.players.filter((p) => !tables.matches.some((m) => [...m.team_a, ...m.team_b].includes(p.id))).map((p) => p.name), [])
 check('nothing happens after it starts', tables.match_events.filter((e) => Date.parse(e.at) > Date.parse(at)).length, 0)
-check('no match video yet', tables.match_videos === undefined)
+
+// The sample film (film.mjs): one, the place's, on a finished match of the player demo's two that Benigno scored.
+const film = readFileSync(new URL('../demo/evening/film.mp4', import.meta.url))
+const [video] = tables.match_videos
+const filmed = tables.matches.find((m) => m.id === video.match_id)
+check('one film, the place’s, ready, under its file’s name', [tables.match_videos.length, video.source, video.side, video.state, video.file_key], [1, 'facility', null, 'ready', 'film.mp4'])
+check('on a finished match of the player demo’s two, scored by Benigno, that the evening names', [filmed.status, filmed.recorded_by === tables.umpires.find((u) => u.name === 'Benigno Salonga').id,
+  [...filmed.team_a, ...filmed.team_b].some((id) => player.people.some((p) => p.id === id)), shown.matchId === filmed.id && shown.sessionId === filmed.session_id], ['completed', true, true, true])
+check('the place films its matches', tables.facilities[0].films_matches, true)
+// Its header ('moov') first: a browser can jump in it, and the player app can cut highlights from it.
+check('the file is the one the row describes, under 10 MB, header first', [video.bytes === film.length, film.length < 10_000_000, film.toString('latin1', 4, 8), film.toString('latin1', film.readUInt32BE(0) + 4, film.readUInt32BE(0) + 8)], [true, true, 'ftyp', 'moov'])
+const taps = tables.match_events.filter((e) => e.match_id === filmed.id && e.type === 'rally').map((e) => Date.parse(e.at))
+check('it starts before the first rally and ends after the last', [Date.parse(video.first_frame_at) < Math.min(...taps), Date.parse(video.first_frame_at) + video.duration_ms > Math.max(...taps)], [true, true])
+check('three of its rallies are starred', [filmed.highlights.length, filmed.highlights.every((id) => tables.match_events.some((e) => e.id === id && e.match_id === filmed.id && e.type === 'rally'))], [3, true])
 
 // Rows go into a database and come back as they were, identity columns too.
 const schema = readFileSync(new URL('../../server/schema.sql', import.meta.url), 'utf8')

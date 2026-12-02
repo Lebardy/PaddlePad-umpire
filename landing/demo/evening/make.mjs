@@ -106,6 +106,7 @@ function rallies(match, stop) {
   }
   return { events: events.map((e, seq) => ({ ...e, seq })), state, endedAt: at }
 }
+const made = new Map()
 async function match({ sessionId, four, startMinutesAgo, stop = () => false, wanted = (r) => r.state.completed, as = me }) {
   const [a1, a2, b1, b2] = four.map((x) => x.id)
   const m = { id: randomUUID(), sessionId, teamA: [a1, a2], teamB: [b1, b2], stacking: { A: false, B: false }, firstServer: { team: 'A', playerId: a1 }, rightStart: { A: a1, B: b1 }, pointTarget: 11, startedAt: AT - startMinutesAgo * MIN }
@@ -114,6 +115,7 @@ async function match({ sessionId, four, startMinutesAgo, stop = () => false, wan
     if (!wanted(played)) continue
     await call('/matches', { method: 'POST', as, body: m })
     await call(`/matches/${m.id}/log`, { method: 'PUT', as, body: { deviceId: 'demo-evening', events: played.events } })
+    made.set(m.id, { m, events: played.events, as })
     return m.id
   }
   throw new Error('no such match came up')
@@ -167,6 +169,34 @@ for (const [i, x] of players.entries()) {
   await db.query("UPDATE players SET username = $2, password_hash = 'x', claimed_at = $3, claim_code = NULL WHERE id = $1", [x.id, x.name.split(' ')[0].toLowerCase(), new Date(AT - 20 * 24 * 60 * MIN)])
   await db.query('INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, $3, $4)', [`https://fcm.googleapis.com/fcm/send/demo-player-${i}`, x.id, `B${'A'.repeat(86)}`, 'A'.repeat(22)])
 }
+// The sample film: the latest finished match of the player demo's two that Benigno scored, filmed by the place's
+// camera (film.mjs draws it), with three of its rallies starred. Video is on at the place, as at one that films.
+await db.query('UPDATE facilities SET films_matches = true WHERE id = $1', [place.id])
+const { m: filmed, events: log } = [...made.values()].filter(({ m, as }) => as === me && [...m.teamA, ...m.teamB].some((id) => players.some((x) => x.id === id)))
+  .sort((x, y) => y.m.startedAt - x.m.startedAt).find(({ m, events }) => deriveMatchState({ ...m, events }).completed)
+const firstFrameAt = filmed.startedAt - 5_000
+const taps = log.filter((e) => e.type === 'rally')
+const surnames = (team) => team.map((id) => p.find((x) => x.id === id).name.split(' ').at(-1)).join(' · ')
+const film = await (await import('./film.mjs')).makeFilm({
+  rallies: taps.map((e, i) => {
+    const end = (e.at - firstFrameAt) / 1000
+    const gap = end - (i === 0 ? 5 : (taps[i - 1].at - firstFrameAt) / 1000)
+    return { end, length: Math.min(gap - 3, 4 + random() * 8), by: filmed.teamA.includes(e.actingPlayerId) ? 'A' : 'B', miss: e.outcome === 'winner' ? null : e.detail === 'out' ? 'out' : 'net' }
+  }),
+  score: [{ from: 0, text: '0 – 0' }, ...taps.map((e) => {
+    const { score } = deriveMatchState({ ...filmed, events: log.slice(0, log.indexOf(e) + 1) })
+    return { from: (e.at - firstFrameAt) / 1000 + 1, text: `${score.A} – ${score.B}` }
+  })],
+  names: { A: surnames(filmed.teamA), B: surnames(filmed.teamB) },
+  seconds: (taps.at(-1).at - firstFrameAt) / 1000 + 6,
+  out: new URL('./film.mp4', import.meta.url).pathname,
+})
+await db.query(`INSERT INTO match_videos (match_id, source, umpire_id, device_id, state, file_key, bytes, width, height, duration_ms, first_frame_at, seen_at, created_at, ready_at)
+  VALUES ($1, 'facility', $2, 'court-1-camera', 'ready', 'film.mp4', $3, $4, $5, $6, $7, $8, $8, $8)`,
+[filmed.id, me.id, film.bytes, film.width, film.height, film.durationMs, new Date(firstFrameAt), new Date(taps.at(-1).at + 60_000)])
+const starred = taps.filter((e) => e.outcome === 'winner' && ['putaway', 'passing', 'lob', 'drop_winner'].includes(e.detail)).slice(0, 3)
+await db.query('UPDATE matches SET highlights = $2::uuid[] WHERE id = $1', [filmed.id, starred.map((e) => e.id)])
+
 const tonightJob = await job(false)
 if (tonightJob.status !== 'dry-run') throw new Error(`Tonight's job did not run: ${JSON.stringify(tonightJob).slice(0, 300)}`)
 const evening = {
@@ -174,6 +204,7 @@ const evening = {
   at: new Date(AT).toISOString(),
   player: { people: players.map(({ id, name }) => ({ id, name })) },
   umpire: { people: umpires.map(({ id, name }) => ({ id, name })), view: { name: 'match', matchId: live, sessionId: tonight } },
+  filmed: { matchId: filmed.id, sessionId: filmed.sessionId },
   tables: await readTables(db),
 }
 writeFileSync(new URL('./evening.json', import.meta.url), JSON.stringify(evening))
