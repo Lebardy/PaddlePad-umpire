@@ -470,7 +470,7 @@ await open(`${PAGE}/#players`, 1500)
 await js(`${P}.querySelector('.demo-start').click()`)
 check('the player app opens, signed in as Marisol, on Home', await drawnAs(MARISOL))
 check('beside the tablet’s demo, a phone, on the page', await js(`[${P}.querySelector('.demo-device').classList.contains('phone'), !!${P}.querySelector('dialog:modal')]`), [true, false])
-check('the bar: Sample, both apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Reset', 'MPlayer Marisol', 'TPlayer Teodoro', 'Tonight’s job'].map((t) => t.replace(/^[MT](?=Player)/, '')))
+check('the bar: Sample, both apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Reset', 'Player Marisol', 'Player Teodoro', 'Tonight’s job'])
 check('her live match is being scored', await js(`${PD}.getElementById('root').innerText.includes('1 match being scored now')`))
 const length2 = await js('history.length')
 await js(`${PD}.querySelector('a[href="/matches"]').click()`)
@@ -513,10 +513,10 @@ const go = async (path) => {
   return until(`${PF}.contentWindow.history.path === ${JSON.stringify(path)} && ${PD}.getElementById('root').innerText.length > 40 && !${PD}.querySelector('.error-state, .not-found, [class*="skeleton"]')`, 6000)
 }
 const firstLink = async (path, prefix) => { await go(path); return js(`${PD}.querySelector('a[href^="${prefix}"]')?.getAttribute('href') ?? null`) }
-const screens = ['/', '/rating', '/rating/graph', '/matches', await firstLink('/matches', '/matches/'), '/people', await firstLink('/people', '/people/'), '/open-play', '/you', await firstLink('/people', '/places/')]
+const screens = ['/', '/rating', '/rating/graph', '/matches', await firstLink('/matches', '/matches/'), '/people', await firstLink('/people', '/people/'), '/open-play', '/you', await firstLink('/people', '/places/'), '/leaderboard']
 const opened = []
 for (const path of screens) if (!path || !(await go(path))) opened.push(path)
-check('every screen of the player app opens, with no error drawn', [screens.length, opened], [10, []])
+check('every screen of the player app opens, with no error drawn', [screens.length, opened], [11, []])
 await go('/')
 
 check('Tonight’s job says what it did', await pbar('Tonight’s job') && await until(`${P}.querySelector('.demo-toast')?.textContent === 'Ratings updated · prepared result'`, 5000))
@@ -546,6 +546,36 @@ for (const width of [320, 390]) {
   await sleep(500)
   check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 6 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
 }
+
+// A fresh evening, Marisol's frame only: an alert for Teodoro, whose frame was never opened, opens his app on the place.
+await size(1280, 900)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#players`, 1500)
+await js(`${P}.querySelector('.demo-start').click()`)
+await drawnAs(MARISOL)
+const herJoin = await js(`(async () => {
+  const f = ${PF}.contentWindow
+  const api = (path, init = {}) => f.fetch('https://api.demo.invalid' + path, { ...init, headers: { Authorization: 'Bearer ' + f.localStorage.getItem('paddlepad.player.token'), 'Content-Type': 'application/json' } })
+  const { openPlays } = await (await api('/player/open-plays')).json()
+  const later = openPlays.find((o) => o.startsAt === '2026-12-05T12:30:00.000Z')
+  return (await api('/player/open-plays/' + later.id + '/join', { method: 'POST', body: '{}' })).status
+})()`)
+check('she joins tonight’s 8:30 open play', herJoin, 200)
+check('an alert comes for Teodoro, whose frame was never opened', await until(`${P}.querySelector('.demo-alert')?.textContent.includes('Player Teodoro')`, 10000))
+await js(`${P}.querySelector('.demo-alert').click()`)
+check('tapped, his app opens on the place, not on Home', await until(`[...${P}.querySelectorAll('.demo-people button')][1].getAttribute('aria-pressed') === 'true' && ${PF}?.contentDocument?.getElementById('root')?.innerText.includes('SAMPAGUITA PICKLE COURTS')`, 20000))
+
+// Tonight's job changes the Rating screen: the level plate comes.
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#players`, 1500)
+await js(`${P}.querySelector('.demo-start').click()`)
+await drawnAs(MARISOL)
+await go('/rating')
+check('on the Rating screen there is no level yet', await js(`!!${PD}.querySelector('.level-plate')`), false)
+await pbar('Tonight’s job')
+check('Tonight’s job puts the level on the Rating screen', await until(`!!${PD}.querySelector('.level-plate')`, 15000))
+
+check('nothing stays on the visitor’s device, after the player demo too', await js(kept), [0, 0, 0, 0])
 
 const bad = events.filter((e) => (e.method === 'Runtime.exceptionThrown' && !/only runs inside the landing page/.test(JSON.stringify(e.params)))
   || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')
