@@ -88,6 +88,14 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } })
   }
 
+  // The camera: filming is not in the demos, so asking for it says so, as a refused camera would.
+  if (navigator.mediaDevices) {
+    navigator.mediaDevices.getUserMedia = async () => {
+      tell({ notInDemo: true })
+      throw new DOMException('Not in this demo.', 'NotAllowedError')
+    }
+  }
+
   // The line to the server, and what is waiting on it.
   let signal = true
   const waiting = new Map()
@@ -129,6 +137,8 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     stopped()
     if (!signal) throw new TypeError('Failed to fetch')
     const url = new URL(String(input), location.href)
+    // The sample film is a file beside the page (bucket.js): the page fetches it, as this frame may not.
+    if (url.origin === location.origin && url.pathname === '/demo/film.mp4') return window.parent.fetch(url, { method, headers, signal: abort })
     const id = ++asked
     const reply = await new Promise((done, stop) => {
       waiting.set(id, done)

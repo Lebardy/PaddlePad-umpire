@@ -36,7 +36,7 @@ for (const app of Object.keys(APPS)) {
   if (files.some((f) => /^(sw\.js|registerSW\.js|workbox-.*|.*\.webmanifest|manifest\.json)$/.test(basename(f)))) stop(`${app} has a service worker or web manifest; a demo must have neither`)
 }
 const named = JSON.parse(readFileSync(join(OUT, 'evening.json'), 'utf8'))
-for (const f of [`evening-${named.version}.bin`, join('server', named.worker), join('server', 'pglite-LICENSE')]) {
+for (const f of [`evening-${named.version}.bin`, join('server', named.worker), join('server', 'pglite-LICENSE'), 'film.mp4']) {
   if (!existsSync(join(OUT, f)) || statSync(join(OUT, f)).size === 0) stop(`${f} is missing or empty in the demos`)
 }
 const big = listed(OUT)

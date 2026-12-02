@@ -85,7 +85,7 @@ function OpenPlayStrip() {
  */
 export function FilmButton() {
   const { videoOn, inSession } = usePlayerData()
-  if (!videoOn || !inSession) return null
+  if (!videoOn || !inSession || import.meta.env.MODE === 'demo') return null
   return (
     <Link className="film-go" to="/film">
       <span className="film-go-mark" aria-hidden="true"><Icon name="camera" size={26} /></span>
