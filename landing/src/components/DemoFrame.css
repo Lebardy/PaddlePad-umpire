@@ -57,11 +57,12 @@
 @media (max-width: 899px) { .demo-full .demo-name { display: none; } }
 /* No room for words beside the icons: the chip and the icons stay. */
 @media (max-width: 700px) {
-  .demo-full .demo-bar { gap: 4px; padding-inline: max(6px, env(safe-area-inset-left)); justify-content: space-between; }
-  .demo-full .demo-bar button { padding: 0 10px; min-width: 44px; justify-content: center; }
-  .demo-full .sample-chip { padding: 6px; letter-spacing: .04em; }
-  .demo-full .demo-people button::after { content: attr(data-short); }
-  .demo-full .demo-bar button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .demo-bar { gap: 4px; justify-content: space-between; }
+  .demo-full .demo-bar { padding-inline: max(6px, env(safe-area-inset-left)); }
+  .demo .demo-bar button { padding: 0 10px; min-width: 44px; justify-content: center; }
+  .demo .sample-chip { padding: 6px; letter-spacing: .04em; }
+  .demo .demo-people button::after { content: attr(data-short); }
+  .demo .demo-bar button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .demo:not(.still) .demo-screen.is-ready iframe { transition: opacity .25s; }
