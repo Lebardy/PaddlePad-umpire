@@ -143,7 +143,7 @@ for (let night = 1; night <= 8; night++) {
 }
 const lastNight = await job(true)
 if (lastNight.status !== 'completed') throw new Error(`the ML job did not publish: ${JSON.stringify(lastNight).slice(0, 300)}`)
-await db.query("UPDATE rating_runs SET computed_at = $1", [new Date(AT - 16.5 * 60 * MIN)])
+await db.query('UPDATE rating_runs SET computed_at = $1 WHERE id = $2', [new Date(AT - 16.5 * 60 * MIN), lastNight.run.id])
 const beside = await session({ minutesAgo: 36, court: 3, roster: p.slice(14, 22), as: other })
 await match({ sessionId: beside, four: p.slice(14, 18), startMinutesAgo: 30, as: other })
 const tonight = await session({ minutesAgo: 38, court: 2, roster: p.slice(0, 10) })
@@ -164,11 +164,11 @@ const rival = p.slice(1, 4).find((x) => rivals.some((r) => r.name === x.name))
 if (!rival) throw new Error('nobody in the live match is her rival')
 const players = [p[0], rival]
 for (const [i, x] of players.entries()) {
-  await db.query("UPDATE players SET username = $2, password_hash = 'x', claimed_at = $3 WHERE id = $1", [x.id, x.name.split(' ')[0].toLowerCase(), new Date(AT - 20 * 24 * 60 * MIN)])
+  await db.query("UPDATE players SET username = $2, password_hash = 'x', claimed_at = $3, claim_code = NULL WHERE id = $1", [x.id, x.name.split(' ')[0].toLowerCase(), new Date(AT - 20 * 24 * 60 * MIN)])
   await db.query('INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, $3, $4)', [`https://fcm.googleapis.com/fcm/send/demo-player-${i}`, x.id, `B${'A'.repeat(86)}`, 'A'.repeat(22)])
 }
 const tonightJob = await job(false)
-if (tonightJob.status !== 'dry-run') throw new Error('Tonight\'s job did not run')
+if (tonightJob.status !== 'dry-run') throw new Error(`Tonight's job did not run: ${JSON.stringify(tonightJob).slice(0, 300)}`)
 const evening = {
   tonightJob: tonightJob.payload,
   at: new Date(AT).toISOString(),
