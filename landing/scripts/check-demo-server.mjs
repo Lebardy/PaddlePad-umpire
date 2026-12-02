@@ -134,7 +134,7 @@ check('filming is left out, in both apps', (await Promise.all(['POST /video/came
   'POST /player/video/camera/beat', `POST /player/matches/${view.matchId}/video/claim`, `POST /player/matches/${view.matchId}/video/upload`, `POST /player/matches/${view.matchId}/video/done`].map((l) => refused(l)))).every(Boolean))
 check('but whether a camera is on still is answered', (await ask(first, 'GET /video/camera/status')).status, 200)
 const { tidyVideos } = await import('../../server/src/video-tidy.js')
-const { bucketConfig } = await import('../../server/src/bucket.js')
+const { bucketConfig } = await import('../demo/server/bucket.js')
 await inTurn(() => tidyVideos({ query: (...a) => db.query(...a), config: bucketConfig() }))
 check('the daily tidy leaves the film', (await get(first, `/video/matches/${filmedId}`)).video?.state, 'ready')
 
