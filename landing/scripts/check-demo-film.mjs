@@ -33,6 +33,8 @@ const file = readFileSync(out)
 const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,r_frame_rate:format=duration', '-of', 'json', out], { encoding: 'utf8' }))
 check('it says what it made', made, { bytes: file.length, width: W, height: H, durationMs: 12_000 })
 check('one H.264 picture track, the size it says, no sound', [probe.streams.length, probe.streams[0].codec_name, probe.streams[0].width, probe.streams[0].height, probe.streams[0].r_frame_rate], [1, 'h264', W, H, `${FPS}/1`])
+const frames = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=has_b_frames', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim()
+check('no B-pictures, so a cut clip keeps its times in order', frames, '0')
 check('as long as asked', Math.abs(Number(probe.format.duration) - 12) < 0.1)
 check('header first, so it can be jumped in and cut', [file.toString('latin1', 4, 8), file.toString('latin1', file.readUInt32BE(0) + 4, file.readUInt32BE(0) + 8)], ['ftyp', 'moov'])
 // A picture every 2 s, so a clip cut from it starts close to where it is asked to.

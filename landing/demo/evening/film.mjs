@@ -80,7 +80,7 @@ export async function makeFilm({ rallies, score, names, seconds, out }) {
     ...score.map((s, i) => text(s.text, 'w-tw-24', 18, 34, `:enable='between(t,${s.from},${score[i + 1]?.from ?? seconds + 1})'`)),
   ]
   const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-',
-    '-vf', filters.join(','), '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-tune', 'animation', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p',
+    '-vf', filters.join(','), '-c:v', 'libx264', '-preset', 'slow', '-crf', '30', '-tune', 'animation', '-bf', '0', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p',
     '-movflags', '+faststart', '-an', out], { stdio: ['pipe', 'inherit', 'inherit'] })
   const done = new Promise((resolve, reject) => ffmpeg.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg stopped with ${code}`)))))
   const blank = court()
