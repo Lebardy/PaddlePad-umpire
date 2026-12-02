@@ -181,7 +181,8 @@ const film = await (await import('./film.mjs')).makeFilm({
   rallies: taps.map((e, i) => {
     const end = (e.at - firstFrameAt) / 1000
     const gap = end - (i === 0 ? 5 : (taps[i - 1].at - firstFrameAt) / 1000)
-    return { end, length: Math.min(gap - 3, 4 + random() * 8), by: filmed.teamA.includes(e.actingPlayerId) ? 'A' : 'B', miss: e.outcome === 'winner' ? null : e.detail === 'out' ? 'out' : 'net' }
+    random() // no longer sets the length; kept so the rest of the evening is drawn as before
+    return { end, length: gap - 3, by: filmed.teamA.includes(e.actingPlayerId) ? 'A' : 'B', miss: e.outcome === 'winner' ? null : e.detail === 'out' ? 'out' : 'net' }
   }),
   score: [{ from: 0, text: '0 – 0' }, ...taps.map((e) => {
     const { score } = deriveMatchState({ ...filmed, events: log.slice(0, log.indexOf(e) + 1) })

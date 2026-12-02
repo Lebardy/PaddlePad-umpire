@@ -6,6 +6,7 @@
 // ============================================================
 
 import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { openDatabase } from '../demo/server/pg.js'
 import { readTables, writeTables } from '../demo/evening/tables.mjs'
 let pass = 0
@@ -45,6 +46,9 @@ check('the place films its matches', tables.facilities[0].films_matches, true)
 check('the file is the one the row describes, under 10 MB, header first', [video.bytes === film.length, film.length < 10_000_000, film.toString('latin1', 4, 8), film.toString('latin1', film.readUInt32BE(0) + 4, film.readUInt32BE(0) + 8)], [true, true, 'ftyp', 'moov'])
 const taps = tables.match_events.filter((e) => e.match_id === filmed.id && e.type === 'rally').map((e) => Date.parse(e.at))
 check('it starts before the first rally and ends after the last', [Date.parse(video.first_frame_at) < Math.min(...taps), Date.parse(video.first_frame_at) + video.duration_ms > Math.max(...taps)], [true, true])
+// A rally fills the time to the one before it, so the ball is moving when a point is jumped to: no still stretch of 5 s inside the match.
+const frozen = spawnSync('ffmpeg', ['-v', 'info', '-i', new URL('../demo/evening/film.mp4', import.meta.url).pathname, '-vf', 'freezedetect=n=-60dB:d=5', '-an', '-f', 'null', '-'], { encoding: 'utf8' }).stderr
+check('the ball keeps moving: a still stretch of 5 s or more only before the first rally and after the last', [...frozen.matchAll(/freeze_start: ([\d.]+)/g)].map((m) => Number(m[1])).filter((t) => t > 5 && t < video.duration_ms / 1000 - 6), [])
 check('three of its rallies are starred', [filmed.highlights.length, filmed.highlights.every((id) => tables.match_events.some((e) => e.id === id && e.match_id === filmed.id && e.type === 'rally'))], [3, true])
 
 // Rows go into a database and come back as they were, identity columns too.
