@@ -78,9 +78,11 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   if (app === 'player') {
     const endpoint = `https://fcm.googleapis.com/fcm/send/demo-player-${who}`
     const keys = { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) }
-    let subscribed = true // the evening's players have alerts on
-    const subscription = { endpoint, keys, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { subscribed = false; return true } }
-    const pushManager = { getSubscription: async () => (subscribed ? subscription : null), subscribe: async () => { subscribed = true; return subscription } }
+    // On or off as the server has it for this evening, kept by the page: signing out removes the row and starts the frame again.
+    const alertsOn = (demos.alertsOn ??= {})
+    const on = () => alertsOn[here] ?? true // the evening's players have alerts on
+    const subscription = { endpoint, keys, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { alertsOn[here] = false; return true } }
+    const pushManager = { getSubscription: async () => (on() ? subscription : null), subscribe: async () => { alertsOn[here] = true; return subscription } }
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager }) } })
     Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} })
     Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } })
@@ -116,7 +118,7 @@ export function startDemo({ app, tab, tokenKey, storage }) {
       changed()
     }
     if (data?.refresh === true) changed()
-    if (typeof data?.go === 'string' && data.go.startsWith('/')) {
+    if (typeof data?.go === 'string' && /^\/(?![/\\])/.test(data.go)) {
       window.history.pushState(null, '', data.go)
       window.dispatchEvent(new PopStateEvent('popstate'))
     }

@@ -103,6 +103,9 @@ await new Promise((r) => setTimeout(r, 0))
 check('an alert’s page is gone to, as Back would come back from', [history.path, popped.length], ['/places/p1', 2])
 fromPage({ go: 'https://elsewhere.example/' })
 check('but only one of its own', history.path, '/places/p1')
+fromPage({ go: '//elsewhere.example/x' })
+fromPage({ go: '/\\elsewhere' })
+check('nor a path that names another host', history.path, '/places/p1')
 const before = new AbortController()
 before.abort()
 check('a call aborted beforehand says so', await call('/x', { signal: before.signal }).catch((e) => e.name), 'AbortError')
@@ -154,6 +157,10 @@ check('a player has alerts on, at a push address the server takes', [sub?.endpoi
 check('and the permission is given without asking', [Notification.permission, await Notification.requestPermission(), typeof PushManager], ['granted', 'granted', 'function'])
 await sub.unsubscribe()
 check('turned off, it is gone; on again, it is back', [await pushManager.getSubscription(), (await pushManager.subscribe({})).endpoint], [null, 'https://fcm.googleapis.com/fcm/send/demo-player-1'])
+await sub.unsubscribe()
+startDemo({ app: 'player', tab: 'players', tokenKey: 'paddlepad.player.token', storage: ({ token }) => ({ 'paddlepad.player.token': token }) })
+check('turned off, it stays off when the frame starts again (signing out)', await (await navigator.serviceWorker.ready).pushManager.getSubscription(), null)
+await (await navigator.serviceWorker.ready).pushManager.subscribe({})
 
 const opened = () => { went.length = 0; try { startDemo(boot); return 'ran' } catch { return went.join() } }
 globalThis.location.search = '?who=7'
