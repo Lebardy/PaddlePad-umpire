@@ -96,6 +96,8 @@ export default function DemoFrame({ tab, demo }) {
   const ringing = Boolean(demo.job && state.mode && alert && alert.run === run && alert.n > seen)
   useEffect(() => {
     if (!ringing) return
+    // On the page the app's top can be under the bars; bring the card out from under them.
+    place.current?.querySelector('.demo-alert')?.scrollIntoView({ block: 'nearest' })
     const timer = setTimeout(() => setSeen(alert.n), 8000)
     return () => clearTimeout(timer)
   }, [ringing, alert])

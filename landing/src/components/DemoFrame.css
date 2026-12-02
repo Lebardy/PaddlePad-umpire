@@ -33,7 +33,7 @@
 .demo-note .btn.ghost { border: 2px solid var(--ink); background: none; }
 .demo-people { display: inline-flex; gap: 4px; }
 /* An alert as the phone draws one: at the top, over the app, a tap opens it. */
-.demo-alert { appearance: none; position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; max-width: 420px; margin-inline: auto; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--raised); color: var(--ink); text-align: left; font: 500 16px/1.35 var(--sans); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); cursor: pointer; }
+.demo-alert { scroll-margin-top: calc(var(--topbar-h) + var(--bar-h) + 12px); appearance: none; position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; max-width: 420px; margin-inline: auto; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--raised); color: var(--ink); text-align: left; font: 500 16px/1.35 var(--sans); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); cursor: pointer; }
 .demo-alert svg { flex: none; color: var(--lamp); margin-top: 2px; }
 .demo-alert b { display: block; font-weight: 700; }
 .demo-alert small { display: block; margin-top: 4px; font: 700 13px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
