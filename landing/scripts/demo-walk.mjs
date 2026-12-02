@@ -606,7 +606,7 @@ await inside('.session-item', evening.tables.sessions.find((x) => x.id === filme
 const pairing = `${nameOf(filmed.team_a[0])} / ${nameOf(filmed.team_a[1])} vs ${nameOf(filmed.team_b[0])} / ${nameOf(filmed.team_b[1])}`
 await until(`[...${D}.querySelectorAll('button')].some((b) => b.textContent.includes(${JSON.stringify(pairing)}))`)
 await inside('button', pairing)
-check('Benigno’s filmed match has it too', await until(`${D}.querySelector('video')?.currentSrc.endsWith('/demo/film.mp4')`, 10000))
+check('Benigno’s filmed match has it too', await until(`${D}.querySelector('video')?.currentSrc.endsWith('/demo/film.mp4') && ${D}.querySelector('video').readyState >= 2`, 10000))
 const stars = () => js(`[...${D}.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Remove highlight').length`)
 const starred = await stars()
 await js(`[...${D}.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Highlight').click()`)
