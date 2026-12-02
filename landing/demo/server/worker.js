@@ -12,6 +12,7 @@ import { cutOff } from './lock.js'
 
 let people
 let prepared
+let taken = false
 
 onmessage = async ({ data, ports }) => {
   if (data.start) {
@@ -34,8 +35,10 @@ onmessage = async ({ data, ports }) => {
       postMessage({ signedIn: id, error: String(error?.message ?? error) })
     }
   } else if (data.tonight) {
+    if (taken) return postMessage({ tonight: data.tonight, ok: true })
     const { status, body } = await tonightsJob(prepared).catch((error) => ({ status: 500, body: { error: String(error?.message ?? error) } }))
-    postMessage({ tonight: data.tonight, ok: status === 201 || status === 200, error: body?.error })
+    taken = status === 201 || status === 200
+    postMessage({ tonight: data.tonight, ok: taken, error: body?.error })
   } else if (data.connect) {
     const [port] = ports
     port.onmessage = async ({ data: request }) => {

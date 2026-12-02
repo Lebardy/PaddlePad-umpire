@@ -3,7 +3,7 @@
 // in memory. Runs in worker.js, and in Node for the checks.
 // ============================================================
 
-import { openDatabase } from './pg.js'
+import { freeConnection, openDatabase } from './pg.js'
 import { listening, serve } from './express.js'
 import { leftOut, NOT_IN_DEMO } from './gate.js'
 
@@ -16,6 +16,7 @@ export const inTurn = (work, limit = 15_000) => {
     const timer = setTimeout(() => {
       // It may have left a transaction open on the one connection; PGlite runs this before the next request's statements.
       try { database?.query('ROLLBACK').catch(() => {}) } catch {}
+      freeConnection()
       resolve({ status: 504, body: { error: 'The demo server took too long.' } })
     }, limit)
     new Promise((go) => go(work())).then(resolve, reject).finally(() => clearTimeout(timer))
