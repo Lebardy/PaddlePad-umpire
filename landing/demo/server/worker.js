@@ -7,16 +7,18 @@
 
 import './env.js'
 import { setClock } from '../clock.js'
-import { answer, signIn, start } from './api.js'
+import { answer, signIn, start, tonightsJob } from './api.js'
 import { cutOff } from './lock.js'
 
 let people
+let prepared
 
 onmessage = async ({ data, ports }) => {
   if (data.start) {
     try {
       setClock(data.start.clock)
       people = data.start.people
+      prepared = data.start.tonightJob
       await start(data.start.image)
       // Its files are in; from here the server has no way out of the page.
       cutOff(globalThis)
@@ -31,6 +33,9 @@ onmessage = async ({ data, ports }) => {
     } catch (error) {
       postMessage({ signedIn: id, error: String(error?.message ?? error) })
     }
+  } else if (data.tonight) {
+    const { status, body } = await tonightsJob(prepared).catch((error) => ({ status: 500, body: { error: String(error?.message ?? error) } }))
+    postMessage({ tonight: data.tonight, ok: status === 201 || status === 200, error: body?.error })
   } else if (data.connect) {
     const [port] = ports
     port.onmessage = async ({ data: request }) => {

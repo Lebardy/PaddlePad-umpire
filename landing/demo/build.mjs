@@ -74,7 +74,7 @@ async function buildServer() {
     define: { 'process.env': 'globalThis.process.env' },
     resolve: { alias: [
       { find: /^express$/, replacement: part('express.js') }, { find: /^pg$/, replacement: part('pg.js') }, { find: /^jsonwebtoken$/, replacement: part('jwt.js') },
-      { find: /^(cors|web-push)$/, replacement: part('node.js') }, { find: /^node:crypto$/, replacement: part('crypto.js') }, { find: /^node:(fs\/promises|path|url|util)$/, replacement: part('node.js') },
+      { find: /^cors$/, replacement: part('node.js') }, { find: /^web-push$/, replacement: part('push.js') }, { find: /^node:crypto$/, replacement: part('crypto.js') }, { find: /^node:(fs\/promises|path|url|util)$/, replacement: part('node.js') },
     ] },
     build: { target: 'esnext', outDir: join(OUT, 'server'), emptyOutDir: true, modulePreload: false, rollupOptions: { input: part('worker.js'), output: { entryFileNames: 'worker-[hash].js' }, preserveEntrySignatures: false } },
   })

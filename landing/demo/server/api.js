@@ -45,8 +45,14 @@ export async function answer({ method, url, token, body }) {
 /** A ready sign-in for one of the evening's people: { token, me }. */
 export async function signIn(app, person) {
   const auth = await import('../../../server/src/auth.js')
-  const token = { umpire: auth.signToken }[app](person)
-  const { status, body: me } = await answer({ method: 'GET', url: '/auth/me', token })
+  const { sign, me: url } = { umpire: { sign: auth.signToken, me: '/auth/me' }, player: { sign: auth.signPlayerToken, me: '/auth/player/me' } }[app]
+  const token = sign(person)
+  const { status, body: me } = await answer({ method: 'GET', url, token })
   if (status !== 200) throw new Error(me?.error ?? 'No such person in the evening')
   return { token, me }
+}
+
+/** Tonight's job: the prepared result of the ML run, published through the real route as the job would. */
+export function tonightsJob(result) {
+  return inTurn(() => serve({ method: 'POST', url: '/internal/ratings', headers: { 'x-internal-key': process.env.INTERNAL_API_KEY }, body: result }))
 }
