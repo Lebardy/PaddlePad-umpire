@@ -9,7 +9,7 @@
 // ============================================================
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -355,7 +355,7 @@ await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 1800)
 const length0 = await js('history.length')
 await start()
-check('opening full screen adds one step, and one Back closes it', await js('history.length') === length0 + 1 && await js('history.back(), 1') && await until(`!document.querySelector('.demo[data-demo=umpires] dialog:modal') && location.hash === '#umpires'`, 3000))
+check('opening full screen adds one step, and one Back closes it', await js('history.length') === Math.min(50, length0 + 1) && await js('history.back(), 1') && await until(`!document.querySelector('.demo[data-demo=umpires] dialog:modal') && location.hash === '#umpires'`, 3000))
 await js(`document.querySelector('.demo[data-demo=umpires] .demo-start').click()`)
 await until(`!!document.querySelector('.demo[data-demo=umpires] dialog:modal')`, 3000)
 const page0 = await js('scrollY')
@@ -396,7 +396,7 @@ await size(768, 1024)
 check('turned upright it goes full screen', await until(`!!document.querySelector('.demo[data-demo=umpires] dialog:modal')`, 4000))
 await sleep(500)
 const turned = () => js(`(() => { const f = document.querySelector('.demo[data-demo=umpires] .demo-screen iframe:not([hidden])'); const r = f.getBoundingClientRect(); return { same: f === window.kept, alive: f.contentWindow.turned, pill: f.contentDocument.querySelector('.sync-pill')?.innerText, fits: r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, steps: history.length } })()`)
-check('with the same frame, its unsent tap and its score', [await turned(), await score()], [{ same: true, alive: 'same frame', pill: 'Offline — 1 saved here', fits: true, steps: length1 + 1 }, taps])
+check('with the same frame, its unsent tap and its score', [await turned(), await score()], [{ same: true, alive: 'same frame', pill: 'Offline — 1 saved here', fits: true, steps: Math.min(50, length1 + 1) }, taps]) // Chrome counts 50 steps at most
 await shot(join(outDir, 'umpire-rotated-768.png'))
 await size(1440, 900)
 await sleep(600)
@@ -574,6 +574,49 @@ await go('/rating')
 check('on the Rating screen there is no level yet', await js(`!!${PD}.querySelector('.level-plate')`), false)
 await pbar('Tonight’s job')
 check('Tonight’s job puts the level on the Rating screen', await until(`!!${PD}.querySelector('.level-plate')`, 15000))
+
+console.log('Video')
+// The sample film is on the match the committed evening names (the build being walked is made from it).
+const evening = JSON.parse(readFileSync(new URL('../demo/evening/evening.json', import.meta.url), 'utf8'))
+const filmed = evening.tables.matches.find((m) => m.id === evening.filmed.matchId)
+const nameOf = (id) => evening.tables.players.find((x) => x.id === id).name
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#players`, 1500)
+await js(`${P}.querySelector('.demo-start').click()`)
+await drawnAs(MARISOL)
+await go(`/matches/${filmed.id}`)
+const PV = `${PD}.querySelector('video.match-video')`
+check('her filmed match has the sample film', await until(`${PV}?.currentSrc.endsWith('/demo/film.mp4')`, 10000))
+await js(`[...${PD}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Point 3,')).click()`)
+check('a point plays from its moment in the film', await until(`${PV}.readyState >= 2 && !${PV}.paused && ${PV}.currentTime > 10`, 10000))
+const saved = join(profile, 'saved')
+await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: saved, eventsEnabled: true })
+await js(`[...${PD}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Download highlights').click()`)
+const downloaded = async () => { for (let t = 0; t < 15000; t += 200) { if (events.some((e) => e.method === 'Browser.downloadProgress' && e.params.state === 'completed')) return true; await sleep(200) } return false }
+check('her highlights are cut from it, through the page, and saved', [await downloaded(), events.find((e) => e.method === 'Browser.downloadWillBegin')?.params.suggestedFilename.endsWith(' highlights.mp4')], [true, true])
+
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1500)
+await start()
+await inside('button', 'Back')
+await until(`[...${D}.querySelectorAll('button')].some((b) => b.textContent.includes('← Sessions'))`)
+await inside('button', '← Sessions')
+await until(`!!${D}.querySelector('.session-item')`)
+await inside('.session-item', evening.tables.sessions.find((x) => x.id === filmed.session_id).name)
+const pairing = `${nameOf(filmed.team_a[0])} / ${nameOf(filmed.team_a[1])} vs ${nameOf(filmed.team_b[0])} / ${nameOf(filmed.team_b[1])}`
+await until(`[...${D}.querySelectorAll('button')].some((b) => b.textContent.includes(${JSON.stringify(pairing)}))`)
+await inside('button', pairing)
+check('Benigno’s filmed match has it too', await until(`${D}.querySelector('video')?.currentSrc.endsWith('/demo/film.mp4')`, 10000))
+const stars = () => js(`[...${D}.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Remove highlight').length`)
+const starred = await stars()
+await js(`[...${D}.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Highlight').click()`)
+check('three rallies are starred, and he stars one more', [starred, await until(`[...${D}.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Remove highlight').length === 4`)], [3, true])
+await inside('button', '← Back')
+await until(`[...${D}.querySelectorAll('button')].some((b) => b.textContent.includes('← Sessions'))`)
+await inside('button', '← Sessions')
+await until(`!!${D}.querySelector('.export-btn')`)
+await inside('.export-btn', 'Camera')
+check('the camera says it is not in this demo, on the screen and on the page', [await until(`${D}.getElementById('root').innerText.includes('NOT IN THIS DEMO')`), await until(`document.querySelector('.demo[data-demo=umpires] .demo-toast')?.textContent === 'Not in this demo'`)], [true, true])
 
 check('nothing stays on the visitor’s device, after the player demo too', await js(kept), [0, 0, 0, 0])
 
