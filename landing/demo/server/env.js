@@ -6,6 +6,8 @@ globalThis.process = {
   env: {
     DATABASE_URL: 'postgres://localhost/demo', DANGEROUSLY_DISABLE_RATE_LIMITS: '1', ADMIN_ORIGIN: 'https://paddlepad.app',
     JWT_SECRET: [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join(''),
+    // The server opens the leaderboard at 40 players; the made-up evening has 24.
+    LEADERBOARD_MIN_PLAYERS: '10',
     // Alerts on, with keys that sign nothing (web-push is a stand-in, node.js); Tonight's job comes in through /internal.
     VAPID_PUBLIC_KEY: `B${'A'.repeat(86)}`, VAPID_PRIVATE_KEY: 'demo', VAPID_SUBJECT: 'mailto:demo@paddlepad.invalid',
     INTERNAL_API_KEY: [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join(''),

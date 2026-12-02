@@ -27,7 +27,7 @@ const evening = JSON.parse(read('../demo/evening/evening.json'))
 // As env.js gives the worker.
 Object.assign(process.env, {
   DATABASE_URL: 'postgres://localhost/demo', JWT_SECRET: 'x'.repeat(40), DANGEROUSLY_DISABLE_RATE_LIMITS: '1', ADMIN_ORIGIN: 'http://localhost',
-  VAPID_PUBLIC_KEY: `B${'A'.repeat(86)}`, VAPID_PRIVATE_KEY: 'demo', VAPID_SUBJECT: 'mailto:demo@paddlepad.invalid', INTERNAL_API_KEY: 'k'.repeat(64),
+  VAPID_PUBLIC_KEY: `B${'A'.repeat(86)}`, VAPID_PRIVATE_KEY: 'demo', VAPID_SUBJECT: 'mailto:demo@paddlepad.invalid', INTERNAL_API_KEY: 'k'.repeat(64), LEADERBOARD_MIN_PLAYERS: '10',
 })
 console.log = console.warn = console.error = () => {}
 // What the stand-in for web-push sends, as the worker would to the page.
@@ -49,12 +49,13 @@ const get = async (who, url) => (await ask(who, `GET ${url}`)).body
 
 check('both players are signed in', [marisol.me.player.name, teodoro.me.player.name], evening.player.people.map((p) => p.name))
 check('each has a sign-in of their own, so the app asks for none', [marisol.me.player.username, teodoro.me.player.username].every(Boolean))
+check('the leaderboard is open', (await get(marisol, '/player/me')).leaderboardOpen, true)
 check('they are rivals', (await get(marisol, '/player/rivals')).rivals.some((r) => r.name === teodoro.me.player.name))
 check('alerts are on here', typeof (await get(marisol, '/player/push/key')).key, 'string')
 
 // What is left out.
 const refused = async (who, line) => { const r = await ask(who, line, {}); return r.status === 400 && r.notInDemo === true }
-check('signing in, signing up and closing the profile are left out', (await Promise.all(['POST /auth/player/login', 'POST /auth/player/register', 'POST /auth/player/credentials', 'DELETE /player/me', 'DELETE /PLAYER/me/'].map((l) => refused(marisol, l)))).every(Boolean))
+check('signing in, signing up and closing the profile and linking a code are left out', (await Promise.all(['POST /auth/player/login', 'POST /auth/player/register', 'POST /auth/player/credentials', 'DELETE /player/me', 'DELETE /PLAYER/me/', 'POST /player/link'].map((l) => refused(marisol, l)))).every(Boolean))
 check('and the ML job’s door, for an app', await refused(marisol, 'POST /internal/ratings'))
 check('who is signed in is still answered', (await ask(marisol, 'GET /auth/player/me')).body.player.name, marisol.me.player.name)
 check('an umpire’s sign-in is not a player’s', (await ask(benigno, 'GET /player/matches')).status, 403)
