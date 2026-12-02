@@ -518,6 +518,7 @@ const opened = []
 for (const path of screens) if (!path || !(await go(path))) opened.push(path)
 check('every screen of the player app opens, with no error drawn', [screens.length, opened], [11, []])
 await go('/')
+check('the first screen does not offer to film', await js(`${PD}.getElementById('root').innerText.includes('Film my next match')`), false)
 
 check('Tonight’s job says what it did', await pbar('Tonight’s job') && await until(`${P}.querySelector('.demo-toast')?.textContent === 'Ratings updated · prepared result'`, 5000))
 await sleep(2700)
