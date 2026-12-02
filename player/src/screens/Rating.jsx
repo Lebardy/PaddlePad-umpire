@@ -375,9 +375,11 @@ function Playstyle({ standing, number }) {
 }
 
 function Rating() {
-  const { rating, rallyRating, summary } = usePlayerData()
+  const { rating, rallyRating, summary, loadedAt } = usePlayerData()
   const [standing, setStanding] = useState(null)
   const [error, setError] = useState(null)
+  // The landing page's demo asks again when the data reloads (Tonight's job); a normal build only on mount.
+  const again = import.meta.env.MODE === 'demo' ? loadedAt : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -387,7 +389,7 @@ function Rating() {
         if (err?.name !== 'AbortError') setError(err.message)
       })
     return () => controller.abort()
-  }, [])
+  }, [again])
 
   const mlRated = standing?.state === 'rated' && rating?.state === 'rated'
   const rally = standing?.rallyRating ?? rallyRating

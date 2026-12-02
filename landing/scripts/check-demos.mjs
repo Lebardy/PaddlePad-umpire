@@ -6,7 +6,8 @@
 // ============================================================
 
 import { readFileSync } from 'node:fs'
-import { DEMOS, canTry, frameScale } from '../src/lib/demos.js'
+import { DEMOS, canTry, demoTabs, frameScale } from '../src/lib/demos.js'
+import { TABS } from '../src/lib/tabs.js'
 
 let pass = 0
 let fail = 0
@@ -39,6 +40,9 @@ for (const [name, [agent, can]] of Object.entries(AGENTS)) check(`${name} ${can 
 
 const evening = JSON.parse(readFileSync(new URL('../demo/evening/evening.json', import.meta.url), 'utf8'))
 check('the umpire demo’s people are the evening’s umpires, first names, in order', DEMOS.umpires.people, evening.umpire.people.map((p) => p.name.split(' ')[0]))
+check('the player demo’s people are the evening’s two players, first names, in order', DEMOS.players.people, evening.player.people.map((p) => p.name.split(' ')[0]))
+check('each demo names its role and has its icon', Object.values(DEMOS).map((d) => [d.role, d.icon]), [['Player', 'player'], ['Umpire', 'whistle']])
+check('the app switch follows the tabs’ order', demoTabs(TABS), ['players', 'umpires'])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

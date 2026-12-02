@@ -1,8 +1,10 @@
 // ============================================================
 // Stand-in for `pg`: one Pool over one PGlite, with pg's own types.
 // PGlite is a single connection, so a transaction and a plain query share
-// it; the worker answers one request at a time, which keeps two requests
-// from meeting inside one transaction.
+// it. The worker answers one request at a time; a transaction also holds
+// the connection from connect() to release(), so a plain query from work
+// the api does outside a request (its alert timer, or what it starts after
+// answering) waits for it and never lands inside it.
 // ============================================================
 
 import { PGlite, types } from '@electric-sql/pglite'
@@ -33,9 +35,24 @@ async function query(sql, params) {
   return { rows, rowCount: rows.length || affectedRows || 0 }
 }
 
+let held = null // the open transaction's release, as a promise others wait on
+let free = () => {}
+/** Ends a transaction's hold on the connection; api.js calls it when a request is given up. */
+export function freeConnection() {
+  held = null
+  free()
+}
 export class Pool {
-  query(sql, params) { return query(sql, params) }
-  async connect() { return { query, release() {} } }
+  async query(sql, params) {
+    while (held) await held
+    return query(sql, params)
+  }
+  async connect() {
+    while (held) await held
+    held = new Promise((resolve) => { free = resolve })
+    const mine = held
+    return { query, release() { if (held === mine) freeConnection() } }
+  }
   on() { return this }
   async end() {}
 }

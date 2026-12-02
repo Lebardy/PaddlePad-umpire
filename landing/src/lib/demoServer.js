@@ -9,6 +9,7 @@ let run = 0
 let crash = -1
 let quit = () => {} // ends the server that is starting or running
 let fetched = false
+let alert = null
 const listeners = new Set()
 const tell = () => { for (const fn of listeners) fn() }
 
@@ -19,6 +20,8 @@ export const serverRun = () => run
 export const downloaded = () => fetched
 /** The run whose server died on its own, after it had started; frames of it say so. */
 export const crashed = () => crash
+/** The newest alert the server sent: { n, run, who, title, body, url }, or null. n goes up with each. */
+export const latestAlert = () => alert
 
 async function begin(own) {
   const mine = run
@@ -45,6 +48,7 @@ async function begin(own) {
   const clock = { at: Date.parse(about.at), began }
   const demos = { clock, sessions: {} }
   const signing = new Map()
+  const jobs = new Map()
   let asked = 0
   let over = null
   const onHello = (event) => {
@@ -58,8 +62,9 @@ async function begin(own) {
     removeEventListener('message', onHello)
     worker.terminate()
     if (window.paddlepadDemos === demos) delete window.paddlepadDemos
-    for (const { stop } of signing.values()) stop(error)
+    for (const { stop } of [...signing.values(), ...jobs.values()]) stop(error)
     signing.clear()
+    jobs.clear()
   }
   let started = false
   try {
@@ -76,6 +81,14 @@ async function begin(own) {
       worker.onmessage = ({ data }) => {
         if (data.started) { started = true; done() }
         else if (data.started === false) stop(new Error(data.error))
+        // To a player's phone: the endpoint ends in the person's number (boot.js).
+        else if (data.alert) { alert = { ...data.alert, n: (alert?.n ?? 0) + 1, run: mine, who: Number(data.alert.endpoint.split('-').at(-1)) }; tell() }
+        else if (data.tonight) {
+          const wait = jobs.get(data.tonight)
+          jobs.delete(data.tonight)
+          if (data.ok) wait?.done()
+          else wait?.stop(new Error(data.error ?? 'Tonight’s job did not run.'))
+        }
         else if (data.signedIn) {
           const wait = signing.get(data.signedIn)
           signing.delete(data.signedIn)
@@ -83,7 +96,7 @@ async function begin(own) {
           else wait?.done(data.session)
         }
       }
-      worker.postMessage({ start: { clock, image, people: about.people } })
+      worker.postMessage({ start: { clock, image, people: about.people, tonightJob: about.tonightJob } })
     })
     stopped.signal.throwIfAborted()
   } catch (error) {
@@ -95,6 +108,12 @@ async function begin(own) {
   addEventListener('message', onHello)
   return {
     version: about.version,
+    /** Tonight's job: the prepared result goes in through the real route. */
+    tonight() {
+      if (over) return Promise.reject(over)
+      const id = ++asked
+      return new Promise((done, stop) => { jobs.set(id, { done, stop }); worker.postMessage({ tonight: id }) })
+    },
     async signIn(app, who) {
       const key = `${app}:${who}`
       if (demos.sessions[key]) return

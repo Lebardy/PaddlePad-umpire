@@ -23,16 +23,22 @@ const went = []
 const asked = []
 let line
 const parent = {
-  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, sessions: { 'umpire:1': { token: 'tok', me: { umpire: { name: 'C' } } } } },
+  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
 }
 const window = globalThis
+// The page's own visibility, which boot.js wraps.
+class Document { get visibilityState() { return pageHidden ? 'hidden' : 'visible' } }
+let pageHidden = false
+const document = Object.assign(new Document(), { documentElement: {}, events: [], dispatchEvent(event) { this.events.push([event.type, event.bubbles]); return true } })
+const sessions = { 'umpire:1': { token: 'tok', me: { umpire: { name: 'C' } } }, 'player:1': { token: 'ptok', me: { player: { name: 'T' } } } }
+Object.assign(globalThis, { Document, PopStateEvent: class extends Event { constructor(type, init) { super(type); this.state = init?.state ?? null } } })
 Object.assign(globalThis, {
   window, parent, top: { location: { replace: (to) => went.push(`top ${to}`) } },
   location: { origin: 'https://x', href: 'https://x/demo/umpire/?who=1', search: '?who=1', replace: (to) => went.push(to), reload: () => went.push('reload') },
   addEventListener: (type, fn) => heard.push([type, fn]), dispatchEvent: (event) => { heard.filter(([t]) => t === event.type).forEach(([, fn]) => fn(event)); return true },
-  MutationObserver: class { observe() {} disconnect() {} }, document: { documentElement: {} },
+  MutationObserver: class { observe() {} disconnect() {} }, document,
 })
 let elapsed = 0
 Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
@@ -57,6 +63,49 @@ check('the server is asked with method, address, token and body', [asked[0].meth
 check('two at once each get their own answer', (await Promise.all([call('/gone'), call('/b')])).map((r) => r.status), [204, 200])
 await call('/left-out')
 check('something left out is told to the page', said.at(-1), [{ demo: 'umpire:1', notInDemo: true }, 'https://x'])
+
+// Its own history: the page's is never touched.
+const popped = []
+heard.push(['popstate', (event) => popped.push(event.state)])
+history.pushState({ a: 1 }, '', '/matches')
+history.pushState({ a: 2 }, '', 'm1')
+check('a step is kept here, as the path it names', [history.length, history.path, history.state], [3, '/m1', { a: 2 }])
+history.replaceState({ a: 3 }, '')
+check('replacing keeps the path', [history.length, history.path, history.state], [3, '/m1', { a: 3 }])
+history.back()
+check('Back moves at once, and says so after, as a browser does', [history.path, popped.length], ['/matches', 0])
+await new Promise((r) => setTimeout(r, 0))
+check('with the state it left', popped, [{ a: 1 }])
+history.pushState(null, '', '/people')
+check('a new step drops the ones ahead', [history.length, history.path], [3, '/people'])
+history.go(-5)
+history.forward()
+check('going past either end does nothing', history.path, '/people')
+
+// Shown and put away by the page.
+const fromPage = (data, source = parent) => heard.filter(([t]) => t === 'message').forEach(([, fn]) => fn({ origin: 'https://x', source, data }))
+document.events.length = 0
+fromPage({ shown: false })
+check('put away: hidden, and told as a browser tells it', [document.visibilityState, document.hidden, document.events], ['hidden', true, [['visibilitychange', true]]])
+fromPage({ shown: false })
+check('told twice, it changes once', document.events.length, 1)
+fromPage({ shown: true })
+check('shown again', [document.visibilityState, document.events.length], ['visible', 2])
+pageHidden = true
+check('the browser hiding the page still counts', document.visibilityState, 'hidden')
+pageHidden = false
+fromPage({ refresh: true })
+check('up to date now: told, still shown', [document.visibilityState, document.events.length], ['visible', 3])
+fromPage({ shown: false }, { other: true })
+check('nobody but the page can say so', document.visibilityState, 'visible')
+fromPage({ go: '/places/p1' })
+await new Promise((r) => setTimeout(r, 0))
+check('an alert’s page is gone to, as Back would come back from', [history.path, popped.length], ['/places/p1', 2])
+fromPage({ go: 'https://elsewhere.example/' })
+check('but only one of its own', history.path, '/places/p1')
+fromPage({ go: '//elsewhere.example/x' })
+fromPage({ go: '/\\elsewhere' })
+check('nor a path that names another host', history.path, '/places/p1')
 const before = new AbortController()
 before.abort()
 check('a call aborted beforehand says so', await call('/x', { signal: before.signal }).catch((e) => e.name), 'AbortError')
@@ -99,6 +148,19 @@ check('a token refused by itself at once, with no tap, does not', signOut(), [])
 tapped(true)
 startDemo(boot)
 check('a token refused at once after that restart does not loop, tap or not', signOut(), [])
+
+// A player's phone, as the app sees it: a push service and the permission given.
+startDemo({ app: 'player', tab: 'players', tokenKey: 'paddlepad.player.token', storage: ({ token }) => ({ 'paddlepad.player.token': token }) })
+const { pushManager } = await navigator.serviceWorker.ready
+const sub = await pushManager.getSubscription()
+check('a player has alerts on, at a push address the server takes', [sub?.endpoint, sub?.toJSON().keys.auth.length], ['https://fcm.googleapis.com/fcm/send/demo-player-1', 22])
+check('and the permission is given without asking', [Notification.permission, await Notification.requestPermission(), typeof PushManager], ['granted', 'granted', 'function'])
+await sub.unsubscribe()
+check('turned off, it is gone; on again, it is back', [await pushManager.getSubscription(), (await pushManager.subscribe({})).endpoint], [null, 'https://fcm.googleapis.com/fcm/send/demo-player-1'])
+await sub.unsubscribe()
+startDemo({ app: 'player', tab: 'players', tokenKey: 'paddlepad.player.token', storage: ({ token }) => ({ 'paddlepad.player.token': token }) })
+check('turned off, it stays off when the frame starts again (signing out)', await (await navigator.serviceWorker.ready).pushManager.getSubscription(), null)
+await (await navigator.serviceWorker.ready).pushManager.subscribe({})
 
 const opened = () => { went.length = 0; try { startDemo(boot); return 'ran' } catch { return went.join() } }
 globalThis.location.search = '?who=7'

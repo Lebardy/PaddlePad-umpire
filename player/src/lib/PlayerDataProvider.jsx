@@ -21,7 +21,8 @@ import { PlayerDataContext } from './PlayerData'
 // Short enough that a match finishing while the phone is pocketed shows
 // up on the next look, long enough that idly switching apps doesn't
 // hammer the API.
-const STALE_AFTER_MS = 60_000
+// The landing page's demo asks only when the app is shown again, after another app or person changed something (demo/boot.js).
+const STALE_AFTER_MS = import.meta.env.MODE === 'demo' ? 0 : 60_000
 
 export function PlayerDataProvider({ children }) {
   const [state, setState] = useState({

@@ -18,16 +18,19 @@ import { claimFromPath } from './claimPath.js'
 
 const listeners = new Set()
 
+// Where the app is. The landing page's demo keeps its own history in the frame (demo/boot.js), so the page's Back is never used up by it; a normal build reads the address.
+const here = import.meta.env.MODE === 'demo' ? () => window.history.path : () => window.location.pathname
+
 // The match page last opened from a row in a list, and the path last
 // shown. The score and the names travel between that row and the page
 // (the `travels` rules in App.css), in both directions.
 let travelling = null
-let shown = window.location.pathname
+let shown = here()
 
 const rowFor = (path) => document.querySelector(`.mrow[href="${path}"]`)
 
 function notify() {
-  shown = window.location.pathname
+  shown = here()
   for (const listener of listeners) listener()
 }
 
@@ -61,7 +64,7 @@ window.addEventListener('popstate', () => {
     window.history.pushState(window.history.state, '', shown)
     return
   }
-  change([shown, window.location.pathname].includes(travelling))
+  change([shown, here()].includes(travelling))
 })
 
 function subscribe(listener) {
@@ -70,7 +73,7 @@ function subscribe(listener) {
 }
 
 function getSnapshot() {
-  return window.location.pathname
+  return here()
 }
 
 /**
@@ -95,7 +98,7 @@ export function useRoute() {
  * and not for pushState, so it has to be done by hand.
  */
 export function navigate(to, { replace = false } = {}) {
-  if (to === window.location.pathname) return
+  if (to === here()) return
   const row = rowFor(to)
   if (row) {
     travelling = to
@@ -108,7 +111,7 @@ export function navigate(to, { replace = false } = {}) {
     window.history.replaceState(
       { ...window.history.state, scrollY: window.scrollY },
       '',
-      window.location.pathname,
+      here(),
     )
   } catch {
     // Some privacy modes throttle history writes. Losing the scroll
@@ -141,7 +144,7 @@ export function restoreScroll() {
  * on that panel.
  */
 export function claimCodeFromUrl() {
-  return claimFromPath(window.location.pathname).code
+  return claimFromPath(here()).code
 }
 
 /**
@@ -149,7 +152,7 @@ export function claimCodeFromUrl() {
  * opens on the code panel because of it.
  */
 export function claimPanelFromUrl() {
-  return claimFromPath(window.location.pathname).open
+  return claimFromPath(here()).open
 }
 
 export function matchPath(pattern, path) {

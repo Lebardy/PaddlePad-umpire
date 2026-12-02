@@ -21,7 +21,7 @@ import { writeTables } from './evening/tables.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
 export const OUT = join(here, '..', 'public', 'demo')
-export const APPS = { umpire: { dir: root } }
+export const APPS = { umpire: { dir: root }, player: { dir: join(root, 'player') } }
 const evening = JSON.parse(readFileSync(join(here, 'evening', 'evening.json'), 'utf8'))
 
 // Even a mistake in a demo cannot reach an API: the browser refuses to connect anywhere.
@@ -74,7 +74,7 @@ async function buildServer() {
     define: { 'process.env': 'globalThis.process.env' },
     resolve: { alias: [
       { find: /^express$/, replacement: part('express.js') }, { find: /^pg$/, replacement: part('pg.js') }, { find: /^jsonwebtoken$/, replacement: part('jwt.js') },
-      { find: /^(cors|web-push)$/, replacement: part('node.js') }, { find: /^node:crypto$/, replacement: part('crypto.js') }, { find: /^node:(fs\/promises|path|url|util)$/, replacement: part('node.js') },
+      { find: /^cors$/, replacement: part('node.js') }, { find: /^web-push$/, replacement: part('push.js') }, { find: /^node:crypto$/, replacement: part('crypto.js') }, { find: /^node:(fs\/promises|path|url|util)$/, replacement: part('node.js') },
     ] },
     build: { target: 'esnext', outDir: join(OUT, 'server'), emptyOutDir: true, modulePreload: false, rollupOptions: { input: part('worker.js'), output: { entryFileNames: 'worker-[hash].js' }, preserveEntrySignatures: false } },
   })
@@ -100,7 +100,7 @@ async function buildEvening() {
   const version = hash.digest('hex').slice(0, 10)
   const worker = readdirSync(join(OUT, 'server')).find((f) => f.startsWith('worker-'))
   writeFileSync(join(OUT, `evening-${version}.bin`), bytes)
-  writeFileSync(join(OUT, 'evening.json'), JSON.stringify({ version, worker, at: evening.at, people: { umpire: evening.umpire.people } }))
+  writeFileSync(join(OUT, 'evening.json'), JSON.stringify({ version, worker, at: evening.at, people: { umpire: evening.umpire.people, player: evening.player.people }, tonightJob: evening.tonightJob }))
 }
 
 export async function buildDemos() {

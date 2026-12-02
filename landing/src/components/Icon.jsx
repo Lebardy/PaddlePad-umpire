@@ -1,6 +1,6 @@
 // The page's icons, drawn on one 24px grid with the apps' stroke style, so
 // they take their colour from the text around them. Paths come from the
-// approved prototype; whistle, moon and mail are drawn to match.
+// approved prototype; whistle, moon, mail and bell are drawn to match.
 const PATHS = {
   play: <polygon points="6 4 20 12 6 20 6 4" />,
   player: <><circle cx="12" cy="7" r="4" /><path d="M4 21v-1a7 7 0 0 1 16 0v1" /></>,
@@ -18,6 +18,7 @@ const PATHS = {
   people: <><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2" /><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7-2.6" /></>,
   trophy: <><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></>,
   moon: <path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" />,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   pause: <><rect x="6" y="5" width="4" height="14" /><rect x="14" y="5" width="4" height="14" /></>,
   prev: <path d="M15 18l-6-6 6-6" />,
   next: <path d="M9 18l6-6-6-6" />,

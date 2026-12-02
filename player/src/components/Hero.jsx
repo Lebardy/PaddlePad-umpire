@@ -22,7 +22,7 @@ function Hero({ player, summary, matches, children }) {
     <header className="scoreboard" aria-label="Your record">
       <div className="sb-top">
         <span className="sb-brand" aria-hidden="true">
-          <img className="sb-logo" src="/favicon.svg" alt="" />
+          <img className="sb-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
           PaddlePad
         </span>
         <p className="sb-name">{player.name}</p>

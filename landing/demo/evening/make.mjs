@@ -10,6 +10,8 @@
 
 import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { openDatabase } from '../server/pg.js'
 import { readTables } from './tables.mjs'
 
@@ -24,7 +26,7 @@ const PEOPLE = ['Marisol Vergara', 'Teodoro Abrenica', 'Lourdes Quiambao', 'Nest
   'Rodel Manansala', 'Yolanda Pangan', 'Virgilio Sarte', 'Amihan Lacson', 'Gilbert Nuñez', 'Socorro Yumul', 'Fidel Arroyo',
   'Trinidad Macapinlac', 'Honorio Bagtas', 'Ligaya Samonte', 'Orlando Viray']
 
-Object.assign(process.env, { DATABASE_URL: 'postgres://localhost/demo', JWT_SECRET: 'the demo evening maker, never a real secret', PORT: String(PORT), DANGEROUSLY_DISABLE_RATE_LIMITS: '1', ADMIN_ORIGIN: 'http://localhost' })
+Object.assign(process.env, { DATABASE_URL: 'postgres://localhost/demo', JWT_SECRET: 'the demo evening maker, never a real secret', PORT: String(PORT), DANGEROUSLY_DISABLE_RATE_LIMITS: '1', ADMIN_ORIGIN: 'http://localhost', INTERNAL_API_KEY: 'the demo evening maker key, never a real one, 40+ chars long' })
 console.log = () => {}
 const db = await openDatabase()
 await import('../../../server/src/index.js')
@@ -57,6 +59,11 @@ const { rows: [play] } = await db.query(
   `INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, 3, 24, true, '{1,2,3}') RETURNING id`,
   [place.id, new Date(AT - 40 * MIN), new Date(AT + 140 * MIN)])
 await db.query('INSERT INTO open_play_courts (open_play_id, court, umpire_id) VALUES ($1, 2, $2)', [play.id, me.id])
+// More to join: tonight 8:30 to 10, Sunday 7 to 10 AM, Wednesday 6 to 9 PM (minutes from now, minutes long).
+for (const [from, long, courts] of [[110, 90, 2], [12 * 60 + 20, 180, 4], [4 * 24 * 60 - 40, 180, 3]]) {
+  await db.query('INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, $4, $5, false, $6)',
+    [place.id, new Date(AT + from * MIN), new Date(AT + (from + long) * MIN), courts, courts * 8, Array.from({ length: courts }, (_, i) => i + 1)])
+}
 
 const call = async (path, { method = 'GET', body, as = me } = {}) => {
   const r = await fetch(API + path, { method, headers: { authorization: `Bearer ${as.token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
@@ -112,6 +119,19 @@ async function match({ sessionId, four, startMinutesAgo, stop = () => false, wan
   throw new Error('no such match came up')
 }
 
+
+// The real ML job: once as last night's run, and once more as Tonight's job, kept, not sent.
+const ML = new URL('../../../ml/', import.meta.url).pathname
+// ml/.venv is not in git: in a worktree, DEMO_ML_PYTHON names the main folder's.
+const PYTHON = process.env.DEMO_ML_PYTHON ?? `${ML}.venv/bin/python`
+// Not execFileSync: the api answering the job runs in this same process.
+const job = async (publish) => {
+  const { stdout } = await promisify(execFile)(PYTHON, ['-c', `import json, run; r = run.run(publish=${publish ? 'True' : 'False'}); print("@@" + json.dumps(r, default=str))`], {
+    cwd: ML, env: { ...process.env, PADDLEPAD_API_URL: API }, encoding: 'utf8', maxBuffer: 64 << 20,
+  })
+  return JSON.parse(stdout.split('@@').at(-1))
+}
+
 // Three weeks of nights, so everyone has a history; then tonight.
 for (let night = 1; night <= 8; night++) {
   const minutesAgo = (night * 2.5 * 24 + 1) * 60
@@ -121,6 +141,9 @@ for (let night = 1; night <= 8; night++) {
     [id, new Date(AT - minutesAgo * MIN), (await import('../../../server/src/session-name.js')).sessionName({ startsAt: new Date(AT - minutesAgo * MIN) })])
   for (let i = 0; i < 6; i++) await match({ sessionId: id, four: [...roster].sort(() => random() - 0.5).slice(0, 4), startMinutesAgo: minutesAgo - 20 * (i + 1) })
 }
+const lastNight = await job(true)
+if (lastNight.status !== 'completed') throw new Error(`the ML job did not publish: ${JSON.stringify(lastNight).slice(0, 300)}`)
+await db.query('UPDATE rating_runs SET computed_at = $1 WHERE id = $2', [new Date(AT - 16.5 * 60 * MIN), lastNight.run.id])
 const beside = await session({ minutesAgo: 36, court: 3, roster: p.slice(14, 22), as: other })
 await match({ sessionId: beside, four: p.slice(14, 18), startMinutesAgo: 30, as: other })
 const tonight = await session({ minutesAgo: 38, court: 2, roster: p.slice(0, 10) })
@@ -133,8 +156,23 @@ const live = await match({
 // Nobody's device holds it, so the demo scores it without asking to take over.
 await db.query('UPDATE matches SET scoring_device = NULL, scoring_claimed_at = NULL')
 
+// The player demo's two: the first in tonight's live match, and the one of her rivals also in it.
+// With a sign-in of their own, as anyone using the app has, and alerts on (boot.js gives each this endpoint).
+const { signPlayerToken } = await import('../../../server/src/auth.js')
+const { rivals } = await call('/player/rivals', { as: { token: signPlayerToken(p[0]) } })
+const rival = p.slice(1, 4).find((x) => rivals.some((r) => r.name === x.name))
+if (!rival) throw new Error('nobody in the live match is her rival')
+const players = [p[0], rival]
+for (const [i, x] of players.entries()) {
+  await db.query("UPDATE players SET username = $2, password_hash = 'x', claimed_at = $3, claim_code = NULL WHERE id = $1", [x.id, x.name.split(' ')[0].toLowerCase(), new Date(AT - 20 * 24 * 60 * MIN)])
+  await db.query('INSERT INTO push_subscriptions (endpoint, player_id, p256dh, auth) VALUES ($1, $2, $3, $4)', [`https://fcm.googleapis.com/fcm/send/demo-player-${i}`, x.id, `B${'A'.repeat(86)}`, 'A'.repeat(22)])
+}
+const tonightJob = await job(false)
+if (tonightJob.status !== 'dry-run') throw new Error(`Tonight's job did not run: ${JSON.stringify(tonightJob).slice(0, 300)}`)
 const evening = {
+  tonightJob: tonightJob.payload,
   at: new Date(AT).toISOString(),
+  player: { people: players.map(({ id, name }) => ({ id, name })) },
   umpire: { people: umpires.map(({ id, name }) => ({ id, name })), view: { name: 'match', matchId: live, sessionId: tonight } },
   tables: await readTables(db),
 }
