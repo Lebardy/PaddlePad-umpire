@@ -29,7 +29,7 @@ import { playerFacilityPage, playerFacilitySummary } from '../facility-rules.js'
 import { bucketConfig } from '../bucket.js'
 import { pointVideos } from '../point-video.js'
 import { videoFileName } from '../video-name.js'
-import { playerInGoingOnSession } from '../overview-store.js'
+import { mergePlayers, playerInGoingOnSession } from '../overview-store.js'
 import {
   joinOpenPlay, leaveOpenPlay, levelLookup, loadOpenPlays, namedFor, saveRating, visitFor,
 } from '../open-play-store.js'
@@ -570,82 +570,23 @@ router.post('/link', async (req, res) => {
       }
     }
 
-    // --- Everything that can hold a player id, in order. ---
-
-    await client.query(
-      `UPDATE matches
-          SET team_a = array_replace(team_a, $1, $2),
-              team_b = array_replace(team_b, $1, $2)
-        WHERE team_a @> ARRAY[$1]::uuid[] OR team_b @> ARRAY[$1]::uuid[]`,
-      [target.id, source.id],
-    )
-
-    // The foreign key with no ON DELETE, which would otherwise refuse
-    // the delete below outright.
-    await client.query(
-      'UPDATE matches SET first_server_player = $2 WHERE first_server_player = $1',
-      [target.id, source.id],
-    )
-
-    // The tap log. This is the ONE place in the app that rewrites
-    // recorded events, and it should stay the only one -- but skipping
-    // it is not an option: every per-player stat is derived by replaying
-    // these payloads, so leaving them pointing at a deleted id would
-    // quietly zero the merged player's winners, errors and drop rate
-    // while the match list still looked right.
-    //
-    // `payload || jsonb_build_object(...)` overwrites the key and needs
-    // no branching per event type. Neither key is indexed, so both
-    // statements scan match_events -- accepted, because a merge is rare
-    // and deliberate and nothing on the scoring path waits on it.
-    await client.query(
-      `UPDATE match_events
-          SET payload = payload || jsonb_build_object('actingPlayerId', $2::text)
-        WHERE payload->>'actingPlayerId' = $1::text`,
-      [target.id, source.id],
-    )
-    await client.query(
-      `UPDATE match_events
-          SET payload = payload || jsonb_build_object('playerId', $2::text)
-        WHERE payload->>'playerId' = $1::text`,
-      [target.id, source.id],
-    )
-
-    await client.query(
-      `INSERT INTO session_players (session_id, player_id)
-       SELECT session_id, $2 FROM session_players WHERE player_id = $1
-       ON CONFLICT DO NOTHING`,
-      [target.id, source.id],
-    )
-    await client.query(
-      `INSERT INTO open_play_joins (open_play_id, player_id, created_at)
-       SELECT open_play_id, $2, created_at FROM open_play_joins WHERE player_id = $1
-       ON CONFLICT DO NOTHING`,
-      [target.id, source.id],
-    )
-    // Where both rated a session, the kept player's rating wins.
     // A phone with alerts on keeps them under the surviving account.
     await client.query('UPDATE push_subscriptions SET player_id = $2 WHERE player_id = $1', [target.id, source.id])
-    await client.query(
-      `INSERT INTO visit_ratings (player_id, session_id, facility_id, score, chips, updated_at)
-       SELECT $2, session_id, facility_id, score, chips, updated_at FROM visit_ratings WHERE player_id = $1
-       ON CONFLICT DO NOTHING`,
-      [target.id, source.id],
-    )
 
-    // Re-counted after the rewrite rather than trusting theirs + yours:
-    // this is the number the app tells the player they now have, and it
-    // should come from the rows as they actually stand.
+    // The same move as an admin's merge, so the two cannot drift apart:
+    // this route once rewrote the columns itself and missed the doubles
+    // right-side starts, so linking failed for anyone who had started on
+    // the right. It also deletes the caller's row, which must happen
+    // before the UPDATE below: that row still holds the username, and
+    // players_username_lower_idx would refuse it. The row's
+    // player_ratings go with it by cascade, which is correct rather than
+    // lossy: they were computed against an id that no longer exists, and
+    // the next pipeline run recomputes.
+    await mergePlayers(client, source.id, target.id)
+
+    // Re-counted after the move rather than trusting theirs + yours:
+    // this is the number the app tells the player they now have.
     const total = await countMatches(source.id)
-
-    // Order matters. The account row still holds the username, and
-    // players_username_lower_idx would reject the UPDATE below while it
-    // does. Deleting also drops that row's player_ratings by cascade,
-    // which is correct rather than lossy: those snapshots were computed
-    // against a pool and an id that no longer exist, and the next
-    // pipeline run recomputes. Where both ids scored in the same run the
-    // survivor's row is the one kept, and it was drawn from more matches.
-    await client.query('DELETE FROM players WHERE id = $1', [target.id])
 
     const { rows: merged } = await client.query(
       `UPDATE players
