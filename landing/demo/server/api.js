@@ -46,7 +46,7 @@ export async function answer({ method, url, token, body }) {
 /** A ready sign-in for one of the evening's people: { token, me }. */
 export async function signIn(app, person) {
   const auth = await import('../../../server/src/auth.js')
-  const { sign, me: url } = { umpire: { sign: auth.signToken, me: '/auth/me' }, player: { sign: auth.signPlayerToken, me: '/auth/player/me' } }[app]
+  const { sign, me: url } = { umpire: { sign: auth.signToken, me: '/auth/me' }, player: { sign: auth.signPlayerToken, me: '/auth/player/me' }, admin: { sign: (admin) => auth.signAdminToken(admin), me: '/admin/auth/me' } }[app]
   const token = sign(person)
   const { status, body: me } = await answer({ method: 'GET', url, token })
   if (status !== 200) throw new Error(me?.error ?? 'No such person in the evening')
