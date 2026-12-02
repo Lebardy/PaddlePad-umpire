@@ -15,6 +15,9 @@ importers:
         specifier: ^19.2.8
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.1
+        version: 0.6.1
       '@vitejs/plugin-react':
         specifier: ^6.0.4
         version: 6.1.2(vite@8.3.5)
@@ -26,6 +29,9 @@ importers:
         version: 8.3.5
 
 packages:
+
+  '@electric-sql/pglite@0.6.1':
+    resolution: {integrity: sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw==}
 
   '@oxc-project/types@0.155.0':
     resolution: {integrity: sha512-SeE8JPwW1xs1tHeNycjUtUBdhorRa8o4jlvjwk49R7/Z291i+4DQa7JJIgOm/TaYQZx+QrPQbVJ/9c8dMIZN8Q==}
@@ -457,6 +463,8 @@ packages:
         optional: true
 
 snapshots:
+
+  '@electric-sql/pglite@0.6.1': {}
 
   '@oxc-project/types@0.155.0': {}
 

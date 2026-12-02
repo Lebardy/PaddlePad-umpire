@@ -34,6 +34,13 @@ check('an old home-screen icon opens the player app', forwardTarget(at('/', { st
 check('a trailing slash on the setting is not doubled', forwardTarget(at('/rating'), `${PLAY}/`), `${PLAY}/rating`)
 check('without a setting nothing forwards', forwardTarget(at('/rating'), ''), null)
 check('index.html counts as home', forwardTarget(at('/index.html'), PLAY), null)
+check('an app being tried, reloaded inside, goes back to its start', forwardTarget(at('/demo/umpire/x/y'), PLAY), '/demo/umpire/')
+check('its query goes too', forwardTarget(at('/demo/player/matches/1', { search: '?a=1', hash: '#b' }), PLAY), '/demo/player/')
+check('a demo that is not built opens this page, not itself again', forwardTarget(at('/demo/umpire/'), PLAY), '/')
+check('no such demo opens this page', forwardTarget(at('/demo/nope'), PLAY), '/')
+check('a claim link made inside a demo (its QR, Copy link) opens this page', forwardTarget(at('/demo/claim/AB12'), PLAY), '/')
+check('/demo alone opens this page', forwardTarget(at('/demo'), PLAY), '/')
+check('a player path that only starts alike still forwards', forwardTarget(at('/demonstration'), PLAY), `${PLAY}/demonstration`)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

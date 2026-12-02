@@ -1,0 +1,31 @@
+// ============================================================
+// The apps a visitor can try on this page, by the tab each sits in, and
+// how big each is drawn. The apps themselves are built by demo/build.mjs
+// into /demo/<app>/ and run inside frames, on one server (demoServer.js).
+// ============================================================
+
+export const DEMOS = {
+  umpires: {
+    app: 'umpire', name: 'Umpire app', device: 'tablet', width: 1024, height: 768, signal: true, people: ['Benigno', 'Cecilia'],
+    hints: [
+      { icon: 'tap', text: 'Score a point' },
+      { icon: 'undo', text: 'Undo it' },
+      { icon: 'offline', text: 'Signal off, keep scoring' },
+    ],
+  },
+}
+
+// The device's edge, on both sides of the screen together.
+export const EDGE = 24
+export const SMALLEST = 0.7
+const NARROW = 700
+
+/** An iPhone gives a page too little memory for the server; it gets a line instead. */
+export const canTry = (ua = navigator.userAgent) => !/iPhone|iPod/.test(ua)
+
+/** Full size or smaller, never larger; null where it would be under 70%, or on a phone, and opens full screen instead. */
+export function frameScale({ width, room, screen }) {
+  if (screen < NARROW) return null
+  const scale = Math.min(1, (room - EDGE) / width)
+  return scale >= SMALLEST ? scale : null
+}

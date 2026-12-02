@@ -1,0 +1,456 @@
+{
+ "GET /auth/me": [
+  "object"
+ ],
+ "GET /auth/me.umpire": [
+  "object"
+ ],
+ "GET /auth/me.umpire.camera": [
+  "boolean"
+ ],
+ "GET /auth/me.umpire.email": [
+  "text"
+ ],
+ "GET /auth/me.umpire.facilityName": [
+  "text"
+ ],
+ "GET /auth/me.umpire.googleEmail": [
+  "text"
+ ],
+ "GET /auth/me.umpire.hasPassword": [
+  "boolean"
+ ],
+ "GET /auth/me.umpire.id": [
+  "id"
+ ],
+ "GET /auth/me.umpire.name": [
+  "text"
+ ],
+ "GET /matches/:id": [
+  "object"
+ ],
+ "GET /matches/:id.match": [
+  "object"
+ ],
+ "GET /matches/:id.match.endedAt": [
+  "null",
+  "time"
+ ],
+ "GET /matches/:id.match.endedEarly": [
+  "boolean"
+ ],
+ "GET /matches/:id.match.eventCount": [
+  "number"
+ ],
+ "GET /matches/:id.match.events": [
+  "list"
+ ],
+ "GET /matches/:id.match.events[]": [
+  "object"
+ ],
+ "GET /matches/:id.match.events[].actingPlayerId": [
+  "id"
+ ],
+ "GET /matches/:id.match.events[].at": [
+  "time"
+ ],
+ "GET /matches/:id.match.events[].detail": [
+  "text"
+ ],
+ "GET /matches/:id.match.events[].id": [
+  "id"
+ ],
+ "GET /matches/:id.match.events[].outcome": [
+  "text"
+ ],
+ "GET /matches/:id.match.events[].playerId": [
+  "id"
+ ],
+ "GET /matches/:id.match.events[].seq": [
+  "number"
+ ],
+ "GET /matches/:id.match.events[].shotType": [
+  "text"
+ ],
+ "GET /matches/:id.match.events[].success": [
+  "boolean",
+  "null"
+ ],
+ "GET /matches/:id.match.events[].thirdShotId": [
+  "id"
+ ],
+ "GET /matches/:id.match.events[].type": [
+  "text"
+ ],
+ "GET /matches/:id.match.events[].zone": [
+  "text"
+ ],
+ "GET /matches/:id.match.firstServer": [
+  "object"
+ ],
+ "GET /matches/:id.match.firstServer.playerId": [
+  "id"
+ ],
+ "GET /matches/:id.match.firstServer.team": [
+  "text"
+ ],
+ "GET /matches/:id.match.id": [
+  "id"
+ ],
+ "GET /matches/:id.match.pointTarget": [
+  "number"
+ ],
+ "GET /matches/:id.match.recordedBy": [
+  "id"
+ ],
+ "GET /matches/:id.match.recordedByName": [
+  "text"
+ ],
+ "GET /matches/:id.match.rightStart": [
+  "object"
+ ],
+ "GET /matches/:id.match.rightStart.A": [
+  "id"
+ ],
+ "GET /matches/:id.match.rightStart.B": [
+  "id"
+ ],
+ "GET /matches/:id.match.rulings": [
+  "list"
+ ],
+ "GET /matches/:id.match.scorekeeper": [
+  "null"
+ ],
+ "GET /matches/:id.match.scoringClaimedAt": [
+  "null"
+ ],
+ "GET /matches/:id.match.scoringDevice": [
+  "null"
+ ],
+ "GET /matches/:id.match.sessionId": [
+  "id"
+ ],
+ "GET /matches/:id.match.stacking": [
+  "object"
+ ],
+ "GET /matches/:id.match.stacking.A": [
+  "boolean"
+ ],
+ "GET /matches/:id.match.stacking.B": [
+  "boolean"
+ ],
+ "GET /matches/:id.match.startedAt": [
+  "time"
+ ],
+ "GET /matches/:id.match.status": [
+  "text"
+ ],
+ "GET /matches/:id.match.teamA": [
+  "list"
+ ],
+ "GET /matches/:id.match.teamA[]": [
+  "id"
+ ],
+ "GET /matches/:id.match.teamB": [
+  "list"
+ ],
+ "GET /matches/:id.match.teamB[]": [
+  "id"
+ ],
+ "GET /matches/:id.match.voidReason": [
+  "null"
+ ],
+ "GET /matches/:id.match.voidedAt": [
+  "null"
+ ],
+ "GET /matches/:id.match.winner": [
+  "null",
+  "text"
+ ],
+ "GET /matches/session/:id": [
+  "object"
+ ],
+ "GET /matches/session/:id.matches": [
+  "list"
+ ],
+ "GET /matches/session/:id.matches[]": [
+  "object"
+ ],
+ "GET /matches/session/:id.matches[].endedAt": [
+  "null",
+  "time"
+ ],
+ "GET /matches/session/:id.matches[].endedEarly": [
+  "boolean"
+ ],
+ "GET /matches/session/:id.matches[].eventCount": [
+  "number"
+ ],
+ "GET /matches/session/:id.matches[].firstServer": [
+  "object"
+ ],
+ "GET /matches/session/:id.matches[].firstServer.playerId": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].firstServer.team": [
+  "text"
+ ],
+ "GET /matches/session/:id.matches[].id": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].pointTarget": [
+  "number"
+ ],
+ "GET /matches/session/:id.matches[].recordedBy": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].recordedByName": [
+  "text"
+ ],
+ "GET /matches/session/:id.matches[].rightStart": [
+  "object"
+ ],
+ "GET /matches/session/:id.matches[].rightStart.A": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].rightStart.B": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].scorekeeper": [
+  "null"
+ ],
+ "GET /matches/session/:id.matches[].scoringClaimedAt": [
+  "null"
+ ],
+ "GET /matches/session/:id.matches[].scoringDevice": [
+  "null"
+ ],
+ "GET /matches/session/:id.matches[].sessionId": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].stacking": [
+  "object"
+ ],
+ "GET /matches/session/:id.matches[].stacking.A": [
+  "boolean"
+ ],
+ "GET /matches/session/:id.matches[].stacking.B": [
+  "boolean"
+ ],
+ "GET /matches/session/:id.matches[].startedAt": [
+  "time"
+ ],
+ "GET /matches/session/:id.matches[].status": [
+  "text"
+ ],
+ "GET /matches/session/:id.matches[].teamA": [
+  "list"
+ ],
+ "GET /matches/session/:id.matches[].teamA[]": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].teamB": [
+  "list"
+ ],
+ "GET /matches/session/:id.matches[].teamB[]": [
+  "id"
+ ],
+ "GET /matches/session/:id.matches[].voidReason": [
+  "null"
+ ],
+ "GET /matches/session/:id.matches[].voidedAt": [
+  "null"
+ ],
+ "GET /matches/session/:id.matches[].winner": [
+  "null",
+  "text"
+ ],
+ "GET /open-plays/today": [
+  "object"
+ ],
+ "GET /open-plays/today.openPlays": [
+  "list"
+ ],
+ "GET /open-plays/today.openPlays[]": [
+  "object"
+ ],
+ "GET /open-plays/today.openPlays[].courts": [
+  "list"
+ ],
+ "GET /open-plays/today.openPlays[].courts[]": [
+  "object"
+ ],
+ "GET /open-plays/today.openPlays[].courts[].assignedTo": [
+  "null",
+  "text"
+ ],
+ "GET /open-plays/today.openPlays[].courts[].court": [
+  "number"
+ ],
+ "GET /open-plays/today.openPlays[].courts[].started": [
+  "boolean"
+ ],
+ "GET /open-plays/today.openPlays[].endsAt": [
+  "time"
+ ],
+ "GET /open-plays/today.openPlays[].id": [
+  "id"
+ ],
+ "GET /open-plays/today.openPlays[].startsAt": [
+  "time"
+ ],
+ "GET /players": [
+  "object"
+ ],
+ "GET /players.players": [
+  "list"
+ ],
+ "GET /players.players[]": [
+  "object"
+ ],
+ "GET /players.players[].claimed": [
+  "boolean"
+ ],
+ "GET /players.players[].created_at": [
+  "time"
+ ],
+ "GET /players.players[].created_by_name": [
+  "text"
+ ],
+ "GET /players.players[].id": [
+  "id"
+ ],
+ "GET /players.players[].last_played_at": [
+  "null",
+  "time"
+ ],
+ "GET /players.players[].match_count": [
+  "number"
+ ],
+ "GET /players.players[].name": [
+  "text"
+ ],
+ "GET /sessions": [
+  "object"
+ ],
+ "GET /sessions.sessions": [
+  "list"
+ ],
+ "GET /sessions.sessions[]": [
+  "object"
+ ],
+ "GET /sessions.sessions[].court": [
+  "null",
+  "number"
+ ],
+ "GET /sessions.sessions[].created_at": [
+  "time"
+ ],
+ "GET /sessions.sessions[].created_by": [
+  "id"
+ ],
+ "GET /sessions.sessions[].created_by_name": [
+  "text"
+ ],
+ "GET /sessions.sessions[].ended_at": [
+  "null",
+  "time"
+ ],
+ "GET /sessions.sessions[].facility_id": [
+  "id"
+ ],
+ "GET /sessions.sessions[].id": [
+  "id"
+ ],
+ "GET /sessions.sessions[].match_count": [
+  "number"
+ ],
+ "GET /sessions.sessions[].name": [
+  "text"
+ ],
+ "GET /sessions.sessions[].open_play_id": [
+  "id",
+  "null"
+ ],
+ "GET /sessions.sessions[].player_count": [
+  "number"
+ ],
+ "GET /sessions.sessions[].starts_at": [
+  "time"
+ ],
+ "GET /sessions.sessions[].void_reason": [
+  "null"
+ ],
+ "GET /sessions.sessions[].voided_at": [
+  "null"
+ ],
+ "GET /sessions/:id": [
+  "object"
+ ],
+ "GET /sessions/:id.players": [
+  "list"
+ ],
+ "GET /sessions/:id.players[]": [
+  "object"
+ ],
+ "GET /sessions/:id.players[].id": [
+  "id"
+ ],
+ "GET /sessions/:id.players[].name": [
+  "text"
+ ],
+ "GET /sessions/:id.session": [
+  "object"
+ ],
+ "GET /sessions/:id.session.court": [
+  "null",
+  "number"
+ ],
+ "GET /sessions/:id.session.created_at": [
+  "time"
+ ],
+ "GET /sessions/:id.session.created_by": [
+  "id"
+ ],
+ "GET /sessions/:id.session.created_by_name": [
+  "text"
+ ],
+ "GET /sessions/:id.session.ended_at": [
+  "null",
+  "time"
+ ],
+ "GET /sessions/:id.session.facility_id": [
+  "id"
+ ],
+ "GET /sessions/:id.session.id": [
+  "id"
+ ],
+ "GET /sessions/:id.session.match_count": [
+  "number"
+ ],
+ "GET /sessions/:id.session.name": [
+  "text"
+ ],
+ "GET /sessions/:id.session.open_play_id": [
+  "id",
+  "null"
+ ],
+ "GET /sessions/:id.session.playerIds": [
+  "list"
+ ],
+ "GET /sessions/:id.session.playerIds[]": [
+  "id"
+ ],
+ "GET /sessions/:id.session.player_count": [
+  "number"
+ ],
+ "GET /sessions/:id.session.starts_at": [
+  "time"
+ ],
+ "GET /sessions/:id.session.void_reason": [
+  "null"
+ ],
+ "GET /sessions/:id.session.voided_at": [
+  "null"
+ ]
+}

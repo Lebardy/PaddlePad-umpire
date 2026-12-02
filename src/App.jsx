@@ -36,12 +36,15 @@ const OWNER_KEY = 'paddlepad.dataOwner'
 /** Changes the server has not taken: waiting to send, and refused ("Couldn't sync"). Both exist only here. */
 const unsentCount = () => pendingCount() + deadLetter().length
 
+// The landing page's demo opens on a match being scored; a normal build drops this.
+const FIRST_VIEW = import.meta.env.MODE === 'demo' ? window.demoView : { name: 'home' }
+
 // Central view-router. There is no URL routing in this app (it's a
 // single-page courtside tool) -- `view` is the entire navigation
 // state, and each screen only gets the id it needs plus callbacks to
 // move elsewhere.
 function App() {
-  const [view, setView] = useState({ name: 'home' })
+  const [view, setView] = useState(FIRST_VIEW)
 
   // Seeded from local storage so a returning umpire isn't flashed the
   // login screen while the token is being re-checked against the API.
@@ -179,7 +182,7 @@ function App() {
             Absolute positioning meant that on a narrow phone the sync
             pill and umpire name simply overlapped the title. */}
         <div className="app-brand">
-          <img src="/favicon.svg" alt="" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
           <h1>
             PaddlePad <span className="app-brand-sub">Umpire</span>
           </h1>

@@ -49,3 +49,6 @@ server/scripts/.rally-points.json
 
 # Capstone paper drafts
 *.pdf
+
+# The landing page's demos, built by landing/demo/build.mjs
+landing/public/demo/
