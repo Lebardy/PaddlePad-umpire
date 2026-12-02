@@ -42,6 +42,11 @@ Object.assign(globalThis, {
   addEventListener: (type, fn) => heard.push([type, fn]), dispatchEvent: (event) => { heard.filter(([t]) => t === event.type).forEach(([, fn]) => fn(event)); return true },
   MutationObserver: class { observe() {} disconnect() {} }, document,
 })
+// Just enough of an <img>: its src, and attributes.
+class Element { setAttribute(name, value) { (this.attributes ??= {})[name] = String(value) } }
+class HTMLImageElement extends Element { dataset = {} }
+Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return this.shown ?? '' }, set(value) { this.shown = String(value) } })
+Object.assign(globalThis, { Element, HTMLImageElement })
 let elapsed = 0
 Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
 Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => 'a camera' }, configurable: true })
@@ -51,6 +56,7 @@ startDemo(boot)
 line.onmessage = ({ data }) => {
   asked.push(data)
   if (data.url === '/slow') return
+  if (data.url.startsWith('/logos/')) return line.postMessage({ id: data.id, status: data.url.includes('none') ? 404 : 200, body: data.url.includes('none') ? { error: 'Not found' } : new Uint8Array([137, 80, 78, 71]), type: 'image/png' })
   line.postMessage({ id: data.id, ...(data.url === '/left-out' ? { status: 400, body: { error: 'Not in this demo.' }, notInDemo: true } : data.url === '/gone' ? { status: 204, body: null } : { status: 200, body: { hi: 1 } }) })
 }
 
@@ -74,6 +80,25 @@ await fetch('https://elsewhere.invalid/demo/film.mp4')
 check('but one somewhere else goes to the server, as any address does', [fetched.length, asked.length], [1, sent + 1])
 said.length = 0
 check('the camera is refused, as a refused camera is', await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'a camera', (error) => error.name), 'NotAllowedError')
+{
+  const logo = 'https://api.demo.invalid/logos/f1?v=7'
+  const a = new HTMLImageElement()
+  const b = new HTMLImageElement()
+  const before = asked.length
+  a.src = logo
+  b.setAttribute('src', logo)
+  await new Promise((r) => setTimeout(r, 10))
+  check('a logo at the api\u2019s address is asked of the page\u2019s server once, and shown from what it sends', [asked.slice(before).map((x) => [x.method, x.url]), a.src.startsWith('blob:'), b.src === a.src],
+    [[['GET', '/logos/f1?v=7']], true, true])
+  const c = new HTMLImageElement()
+  c.src = '/demo/umpire/favicon.svg'
+  c.setAttribute('src', '/demo/umpire/x.png')
+  check('any other picture is left as it is', [c.src, c.attributes.src], ['/demo/umpire/favicon.svg', '/demo/umpire/x.png'])
+  const d = new HTMLImageElement()
+  d.src = 'https://api.demo.invalid/logos/none'
+  await new Promise((r) => setTimeout(r, 10))
+  check('a logo that is not there shows nothing, not the api\u2019s address', d.src, '')
+}
 check('and the page is told it is not in this demo', said, [[{ demo: 'umpire:1', notInDemo: true }, 'https://x']])
 
 // Its own history: the page's is never touched.
