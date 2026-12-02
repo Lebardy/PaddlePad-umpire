@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DEMO = /startDemo|api\.demo\.invalid|Marisol Vergara|demoView|paddlepadDemos|Not in this demo/
+const DEMO = /startDemo|api\.demo\.invalid|Marisol Vergara|demoView|paddlepadDemos|Not in this demo|history\.path|demo-player-/
 let fail = 0
 for (const app of ['.', 'player', 'admin']) {
   const dir = join(root, app)

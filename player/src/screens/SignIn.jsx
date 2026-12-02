@@ -356,7 +356,7 @@ function SignIn({ onSignedIn }) {
   return (
     <div className="gate">
       <h1>
-        <img className="gate-logo" src="/favicon.svg" alt="" />
+        <img className="gate-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
         PaddlePad
       </h1>
       <p className="lede">Your matches, as your umpire scored them.</p>
