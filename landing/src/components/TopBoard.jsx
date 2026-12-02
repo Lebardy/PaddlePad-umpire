@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { TABS, tabFromHash, tabAfterKey } from '../lib/tabs.js'
 import { AUDIENCES } from '../lib/content.js'
 import { DEMOS } from '../lib/demos.js'
+import { jumping, subscribeJump } from '../lib/jump.js'
 import Icon from './Icon.jsx'
 import LampHeadline from './LampHeadline.jsx'
 import AudiencePanel from './AudiencePanel.jsx'
@@ -19,6 +20,14 @@ export default function TopBoard({ seeIt }) {
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
   }, [])
+
+  // The demo bar's app switch moves to its tab. Full screen, the address waits: it would be the step Back
+  // goes to, and turn the tab back. The demo puts it right when it closes (DemoFrame).
+  useEffect(() => subscribeJump(() => {
+    const it = jumping()
+    if (it?.full) setTab(it.tab)
+    else if (it) select(it.tab)
+  }), [])
 
   function select(id) {
     setTab(id)

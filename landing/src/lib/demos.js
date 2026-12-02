@@ -5,8 +5,16 @@
 // ============================================================
 
 export const DEMOS = {
+  players: {
+    app: 'player', name: 'Player app', role: 'Player', icon: 'player', device: 'phone', width: 390, height: 844, job: true, people: ['Marisol', 'Teodoro'],
+    hints: [
+      { icon: 'trophy', text: 'See your rating' },
+      { icon: 'people', text: 'Find your rivals' },
+      { icon: 'court', text: 'Join open play' },
+    ],
+  },
   umpires: {
-    app: 'umpire', name: 'Umpire app', device: 'tablet', width: 1024, height: 768, signal: true, people: ['Benigno', 'Cecilia'],
+    app: 'umpire', name: 'Umpire app', role: 'Umpire', icon: 'whistle', device: 'tablet', width: 1024, height: 768, signal: true, people: ['Benigno', 'Cecilia'],
     hints: [
       { icon: 'tap', text: 'Score a point' },
       { icon: 'undo', text: 'Undo it' },
@@ -14,6 +22,9 @@ export const DEMOS = {
     ],
   },
 }
+
+/** The tabs that hold a demo, in the page's own order (the bar's app switch). */
+export const demoTabs = (tabs) => tabs.map((t) => t.id).filter((id) => DEMOS[id])
 
 // The device's edge, on both sides of the screen together.
 export const EDGE = 24

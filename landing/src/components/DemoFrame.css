@@ -1,9 +1,13 @@
 /* An app to try: a bar, the device, three hints. Full screen on a phone. */
-.demo { --topbar-h: 61px; --bar-h: 60px; margin-bottom: 28px; scroll-margin-top: var(--topbar-h); }
+.demo { --topbar-h: 61px; --bar-h: 116px; margin-bottom: 28px; scroll-margin-top: var(--topbar-h); }
 /* Open on the page, the bar with the Sample chip stays under the landing's top bar while the tablet scrolls. */
 .demo-bar.is-open { position: sticky; top: var(--topbar-h); z-index: 4; background: var(--board); box-shadow: 0 1px 0 var(--rule); }
 .demo-device, .demo-screen iframe { scroll-margin-top: calc(var(--topbar-h) + var(--bar-h)); }
-.demo-bar { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 60px; padding: 8px 0; }
+/* Open: which app and Reset on the first line; who you are and what the app has on the second. */
+.demo-apps { flex: 1; display: inline-flex; gap: 4px; min-width: 0; }
+.demo-tools { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.demo-bar button:disabled { opacity: .6; cursor: progress; }
 .demo-name { flex: 1; min-width: 0; white-space: nowrap; font: 700 18px/1.1 var(--label); text-transform: uppercase; letter-spacing: .08em; }
 .demo-bar button { appearance: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 6px; background: var(--raised); color: var(--ink); font: 700 17px var(--label); text-transform: uppercase; letter-spacing: .04em; cursor: pointer; }
 .demo-bar button:hover { border-color: var(--lamp); }
@@ -28,6 +32,11 @@
 .demo-note .btn { margin: 4px; font: 700 18px var(--label); cursor: pointer; border: 0; }
 .demo-note .btn.ghost { border: 2px solid var(--ink); background: none; }
 .demo-people { display: inline-flex; gap: 4px; }
+/* An alert as the phone draws one: at the top, over the app, a tap opens it. */
+.demo-alert { appearance: none; position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; max-width: 420px; margin-inline: auto; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--raised); color: var(--ink); text-align: left; font: 500 16px/1.35 var(--sans); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); cursor: pointer; }
+.demo-alert svg { flex: none; color: var(--lamp); margin-top: 2px; }
+.demo-alert b { display: block; font-weight: 700; }
+.demo-alert small { display: block; margin-top: 4px; font: 700 13px/1 var(--label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .demo-toast { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; margin: 0; padding: 12px 18px; border-radius: 6px; background: var(--board); color: var(--ink); font: 700 18px/1 var(--label); letter-spacing: .03em; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
 .demo-toast:empty { display: none; }
 
@@ -51,10 +60,11 @@
   .demo-full .demo-bar { gap: 4px; padding-inline: max(6px, env(safe-area-inset-left)); justify-content: space-between; }
   .demo-full .demo-bar button { padding: 0 10px; min-width: 44px; justify-content: center; }
   .demo-full .sample-chip { padding: 6px; letter-spacing: .04em; }
-  .demo-full .demo-people button svg { display: none; }
-  .demo-full .demo-people button::before { content: attr(data-short); }
+  .demo-full .demo-people button::after { content: attr(data-short); }
   .demo-full .demo-bar button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .demo:not(.still) .demo-screen.is-ready iframe { transition: opacity .25s; }
+  .demo:not(.still) .demo-alert { animation: demo-alert .3s ease-out; }
 }
+@keyframes demo-alert { from { translate: 0 -16px; opacity: 0; } }
