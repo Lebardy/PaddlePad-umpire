@@ -119,7 +119,24 @@ check('without a sign-in nothing is answered', (await answer({ method: 'GET', ur
 check('nor with a made-up one', (await answer({ method: 'GET', url: '/sessions', token: 'a.b.c' })).status, 401)
 check('an address that does not exist', (await ask(first, 'GET /nothing')).status, 404)
 check('an id that is not one is the real 400', (await ask(first, 'GET /matches/not-an-id')).status, 400)
-check('no match video is said as the real one says it', (await ask(first, `GET /video/matches/${view.matchId}`)).status, 404)
+
+// Video: the sample film, a file beside the page (bucket.js), on the match the evening names; filming is left out.
+const filmedId = evening.filmed.matchId
+const watched = await get(first, `/video/matches/${filmedId}`)
+check('the umpire sees the filmed match’s video: the film beside the page, its rallies, three starred', [watched.video.state, new URL(watched.video.url).pathname, watched.video.rallies.length > 10, watched.video.highlights.length, watched.starred.length], ['ready', '/demo/film.mp4', true, 3, 3])
+check('the live match has none', (await get(first, `/video/matches/${view.matchId}`)).video, null)
+const filmedRow = evening.tables.matches.find((x) => x.id === filmedId)
+const inIt = evening.player.people.find((p) => [...filmedRow.team_a, ...filmedRow.team_b].includes(p.id))
+const player = await signIn('player', inIt)
+const theirs = (await ask(player, `GET /player/matches/${filmedId}/game`)).body
+check('and so does the player in it, every point timed, with the highlights and a whole-match download', [new URL(theirs.video.url).pathname, theirs.video.seconds.every((x) => typeof x === 'number'), theirs.video.highlights.length, new URL(theirs.video.downloadUrl).pathname], ['/demo/film.mp4', true, 3, '/demo/film.mp4'])
+check('filming is left out, in both apps', (await Promise.all(['POST /video/camera/beat', `POST /video/matches/${filmedId}/claim`, `POST /video/matches/${filmedId}/upload`, `POST /video/matches/${filmedId}/done`,
+  'POST /player/video/camera/beat', `POST /player/matches/${view.matchId}/video/claim`, `POST /player/matches/${view.matchId}/video/upload`, `POST /player/matches/${view.matchId}/video/done`].map((l) => refused(l)))).every(Boolean))
+check('but whether a camera is on still is answered', (await ask(first, 'GET /video/camera/status')).status, 200)
+const { tidyVideos } = await import('../../server/src/video-tidy.js')
+const { bucketConfig } = await import('../../server/src/bucket.js')
+await inTurn(() => tidyVideos({ query: (...a) => db.query(...a), config: bucketConfig() }))
+check('the daily tidy leaves the film', (await get(first, `/video/matches/${filmedId}`)).video?.state, 'ready')
 
 // One that hung inside a transaction does not leave it open for the next.
 const hung = inTurn(async () => { await db.query('BEGIN'); await db.query("INSERT INTO players (name) VALUES ('Ghost Row')"); return new Promise(() => {}) }, 200)
