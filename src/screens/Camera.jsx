@@ -61,9 +61,10 @@ function Camera({ onBack }) {
     return (
       <div className="camera-note">
         <button className="back-link" onClick={onBack}>&larr; Back</button>
-        <h2>{state.phase === 'denied' ? 'The camera is not allowed' : "This browser can't film here"}</h2>
+        {/* The demos refuse the camera (landing/demo/boot.js): they say so, not how to allow it. */}
+        <h2>{import.meta.env.MODE === 'demo' ? 'Not in this demo' : state.phase === 'denied' ? 'The camera is not allowed' : "This browser can't film here"}</h2>
         <p>
-          {state.phase === 'denied'
+          {import.meta.env.MODE === 'demo' ? 'One finished match has a sample film to watch.' : state.phase === 'denied'
             ? 'Allow the camera and the microphone for PaddlePad in the browser’s settings, then open this screen again.'
             : 'Filming needs a recent Chrome browser.'}
         </p>

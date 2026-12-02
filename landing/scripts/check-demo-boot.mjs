@@ -21,8 +21,10 @@ const said = []
 const heard = []
 const went = []
 const asked = []
+const fetched = []
 let line
 const parent = {
+  fetch: async (url, init) => { fetched.push([String(url), init.headers]); return 'from the page' },
   paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
@@ -42,6 +44,7 @@ Object.assign(globalThis, {
 })
 let elapsed = 0
 Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
+Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => 'a camera' }, configurable: true })
 const { startDemo } = await import('../demo/boot.js')
 const boot = { app: 'umpire', tab: 'umpires', tokenKey: 'paddlepad.token', storage: ({ token, me }) => ({ 'paddlepad.token': token, u: me.umpire }) }
 startDemo(boot)
@@ -63,6 +66,15 @@ check('the server is asked with method, address, token and body', [asked[0].meth
 check('two at once each get their own answer', (await Promise.all([call('/gone'), call('/b')])).map((r) => r.status), [204, 200])
 await call('/left-out')
 check('something left out is told to the page', said.at(-1), [{ demo: 'umpire:1', notInDemo: true }, 'https://x'])
+
+// The sample film is a file beside the page: the page fetches it (this frame may not), ranges and all.
+const sent = asked.length
+check('the film is fetched by the page', [await fetch('/demo/film.mp4', { headers: { Range: 'bytes=0-9' } }), fetched], ['from the page', [['https://x/demo/film.mp4', { Range: 'bytes=0-9' }]]])
+await fetch('https://elsewhere.invalid/demo/film.mp4')
+check('but one somewhere else goes to the server, as any address does', [fetched.length, asked.length], [1, sent + 1])
+said.length = 0
+check('the camera is refused, as a refused camera is', await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'a camera', (error) => error.name), 'NotAllowedError')
+check('and the page is told it is not in this demo', said, [[{ demo: 'umpire:1', notInDemo: true }, 'https://x']])
 
 // Its own history: the page's is never touched.
 const popped = []
