@@ -24,6 +24,7 @@ export default function DemoFrame({ tab, demo }) {
   const dialog = useRef(null)
   const tryIt = useRef(null)
   const leaving = useRef(false)
+  const alertPath = useRef({}) // an alert's path for a frame not yet drawn, by `${run}:${who}`
   const latest = useRef(null)
   const stepped = useRef(false)
   const toApp = useRef(false)
@@ -71,7 +72,12 @@ export default function DemoFrame({ tab, demo }) {
       if (i === undefined || event.data?.demo !== `${demo.app}:${i}`) return
       // Also after signing out inside it, which starts it again with its signal back.
       // A frame that draws late takes the error away.
-      if (event.data.ready) change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false }, error: Number(i) === was.who ? false : was.error }))
+      if (event.data.ready) {
+        // An alert's page for a person whose frame was not open when it was tapped.
+        const path = alertPath.current[`${run}:${i}`]
+        if (path) { delete alertPath.current[`${run}:${i}`]; event.source.postMessage({ go: path }, location.origin) }
+        change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false }, error: Number(i) === was.who ? false : was.error }))
+      }
       if (event.data.notInDemo) say('Not in this demo')
     }
     addEventListener('message', hear)
@@ -223,7 +229,8 @@ export default function DemoFrame({ tab, demo }) {
   function openAlert() {
     setSeen(alert.n)
     show(alert.who)
-    post(alert.who, { go: alert.url })
+    if (state.ready[alert.who]) post(alert.who, { go: alert.url })
+    else alertPath.current[`${run}:${alert.who}`] = alert.url
   }
   function flipSignal() {
     const off = !state.off[who]
@@ -300,12 +307,14 @@ export default function DemoFrame({ tab, demo }) {
           <button type="button" className="btn ghost" onClick={watchInstead}>Watch the video</button>
         </div>
       )}
-      {ringing && (
-        <button type="button" className="demo-alert" onClick={openAlert}>
-          <Icon name="bell" size={22} />
-          <span><b>{alert.title}</b>{alert.body}<small>Sample alert · {demo.role} {demo.people[alert.who]}</small></span>
-        </button>
-      )}
+      <div aria-live="polite">
+        {ringing && (
+          <button type="button" className="demo-alert" onClick={openAlert}>
+            <Icon name="bell" size={22} />
+            <span><b>{alert.title}</b>{alert.body}<small>Sample alert · {demo.role} {demo.people[alert.who]}</small></span>
+          </button>
+        )}
+      </div>
       <p className="demo-toast" role="status">{toast?.text}</p>
     </div>
   )
