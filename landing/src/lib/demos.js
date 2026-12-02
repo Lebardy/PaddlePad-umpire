@@ -21,6 +21,15 @@ export const DEMOS = {
       { icon: 'offline', text: 'Signal off, keep scoring' },
     ],
   },
+  // A facility's manager and the system owner, each with a role of their own; the app switch reads Courts (owner, 2026-12-02).
+  courts: {
+    app: 'admin', name: 'Admin site', role: 'Courts', roles: ['Manager', 'Owner'], icon: 'court', icons: ['court', 'star'], device: 'laptop', width: 1280, height: 800, people: ['Rosario', 'Estela'],
+    hints: [
+      { icon: 'target', text: 'Check a flagged match' },
+      { icon: 'court', text: 'Post an open play' },
+      { icon: 'people', text: 'Merge a duplicate' },
+    ],
+  },
 }
 
 /** The tabs that hold a demo, in the page's own order (the bar's app switch). */

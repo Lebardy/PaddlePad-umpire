@@ -279,7 +279,7 @@ export default function DemoFrame({ tab, demo }) {
         <span className="demo-tools">
           {demo.people.length > 1 && (
             <span className="demo-people" role="group" aria-label="Who you are">
-              {demo.people.map((name, i) => <button type="button" key={name} data-short={name[0]} aria-pressed={who === i} onClick={() => pick(i)}><Icon name={demo.icon} size={20} /><span>{demo.role} {name}</span></button>)}
+              {demo.people.map((name, i) => <button type="button" key={name} data-short={name[0]} aria-pressed={who === i} onClick={() => pick(i)}><Icon name={demo.icons?.[i] ?? demo.icon} size={20} /><span>{demo.roles?.[i] ?? demo.role} {name}</span></button>)}
             </span>
           )}
           {demo.signal && (

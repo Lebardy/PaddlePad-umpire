@@ -452,7 +452,7 @@ await size(1280, 900)
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 2000)
 check('on the page again', await start())
-const reachable = await js(`[...document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button')].every((b) => b.tabIndex >= 0 && b.textContent.trim()) && document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button').length === 6`)
+const reachable = await js(`[...document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button')].every((b) => b.tabIndex >= 0 && b.textContent.trim()) && document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button').length === 7`)
 check('every control has a name and can be reached', reachable)
 
 console.log('Player')
@@ -470,7 +470,7 @@ await open(`${PAGE}/#players`, 1500)
 await js(`${P}.querySelector('.demo-start').click()`)
 check('the player app opens, signed in as Marisol, on Home', await drawnAs(MARISOL))
 check('beside the tablet’s demo, a phone, on the page', await js(`[${P}.querySelector('.demo-device').classList.contains('phone'), !!${P}.querySelector('dialog:modal')]`), [true, false])
-check('the bar: Sample, both apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Reset', 'Player Marisol', 'Player Teodoro', 'Tonight’s job'])
+check('the bar: Sample, the three apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Courts', 'Reset', 'Player Marisol', 'Player Teodoro', 'Tonight’s job'])
 check('her live match is being scored', await js(`${PD}.getElementById('root').innerText.includes('1 match being scored now')`))
 const length2 = await js('history.length')
 await js(`${PD}.querySelector('a[href="/matches"]').click()`)
@@ -545,7 +545,7 @@ for (const width of [320, 390]) {
   await js('history.back()')
   await until(`!document.querySelector('dialog:modal')`, 3000)
   await sleep(500)
-  check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 6 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
+  check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 7 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
 }
 
 // A fresh evening, Marisol's frame only: an alert for Teodoro, whose frame was never opened, opens his app on the place.
@@ -619,6 +619,40 @@ await until(`!!${D}.querySelector('.export-btn')`)
 await inside('.export-btn', 'Camera')
 check('the camera says it is not in this demo, on the screen and on the page', [await until(`${D}.getElementById('root').innerText.includes('NOT IN THIS DEMO')`), await until(`document.querySelector('.demo[data-demo=umpires] .demo-toast')?.textContent === 'Not in this demo'`)], [true, true])
 
+// The admin demo on a laptop: the first place's manager, then the system owner.
+const A = `document.querySelector('.demo[data-demo=courts]')`
+const AF = `${A}.querySelector('.demo-screen iframe:not([hidden])')`
+const AD = `${AF}.contentDocument`
+const shows = (text) => `(${AD}?.getElementById('root')?.innerText ?? '').includes(${JSON.stringify(text)})`
+const nav = (label) => js(`[...${AD}.querySelectorAll('nav a')].find((a) => a.textContent.trim().toUpperCase() === ${JSON.stringify(label.toUpperCase())})?.click()`)
+await size(1440, 1000)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#courts`, 1500)
+await js(`${A}.querySelector('.demo-start').click()`)
+check('the admin demo opens on the manager’s overview, with what needs her', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Rosario Lacuesta')} && ${shows('NEEDS YOU')}`, 20000))
+const fine = `${AD}.querySelectorAll('button[aria-label="Looks fine"]').length`
+const flagged = await js(fine)
+await js(`${AD}.querySelector('button[aria-label="Looks fine"]').click()`)
+check('she marks a flagged match as fine, and it leaves her list', [flagged >= 2, await until(`${fine} === ${flagged - 1}`)], [true, true])
+for (const page of ['Open play', 'Players', 'Umpires', 'Facility', 'Activity']) {
+  await nav(page)
+  check(`her ${page} page opens`, await until(`!${shows('There’s no page here')} && !${AD}.querySelector('.skeleton, [aria-busy="true"]') && ${AD}.querySelector('main')?.innerText.length > 40`))
+}
+await js(`${AD}.querySelector('a[href="/account"]')?.click()`)
+await until(shows('YOUR NAME'))
+await js(`(() => { const f = ${AD}.querySelector('form'); const i = f.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Rosario L.'); i.dispatchEvent(new Event('input', { bubbles: true })); f.requestSubmit() })()`)
+check('changing her own name is not in this demo, as the page says', await until(`${A}.querySelector('.demo-toast')?.textContent === 'Not in this demo'`))
+await js(`[...${A}.querySelectorAll('.demo-people button')][1].click()`)
+check('the owner is the second person, on every facility', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Estela Mangubat')} && ${shows('WORTH A LOOK')}`, 20000))
+await nav('Facilities')
+check('the facility with a logo shows it, sent through the page', await until(`[...${AD}.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 0)`))
+for (const page of ['Managers', 'Activity', 'Overview']) {
+  await nav(page)
+  check(`her ${page} page opens`, await until(`!${shows('There’s no page here')} && ${AD}.querySelector('main')?.innerText.length > 40`))
+}
+await js(`${AD}.querySelector('button[aria-label="Sign out"], button[title="Sign out"]')?.click()`)
+check('signing out starts her site again, signed in, on the same evening', await until(`${shows('Estela Mangubat')}`, 15000))
+
 check('nothing stays on the visitor’s device, after the player demo too', await js(kept), [0, 0, 0, 0])
 
 const bad = events.filter((e) => (e.method === 'Runtime.exceptionThrown' && !/only runs inside the landing page/.test(JSON.stringify(e.params)))
@@ -633,7 +667,7 @@ const outside = events.filter((e) => e.method === 'Network.requestWillBeSent').m
 check('no request to anywhere but the page and the fonts', [...new Set(outside)].slice(0, 5), [])
 
 if (posters === '--posters') {
-  for (const [tab, app] of [['umpires', 'umpire'], ['players', 'player']]) {
+  for (const [tab, app] of [['umpires', 'umpire'], ['players', 'player'], ['courts', 'admin']]) {
     const frame = `document.querySelector('.demo[data-demo=${tab}] .demo-screen iframe:not([hidden])')`
     await open(`${PAGE}/`, 800)
     await open(`${PAGE}/#${tab}`, 1800)
