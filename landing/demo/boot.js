@@ -41,6 +41,24 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   const tell = (message, ...rest) => window.parent.postMessage({ demo: here, ...message }, location.origin, ...rest)
 
   setClock(demos.clock)
+  // The app's own history, kept here: a frame's pushState adds steps to the page's history, and the page's
+  // Back (or a phone's) would then go back inside the app instead of closing the demo.
+  const steps = [{ state: null, path: '/' }]
+  let step = 0
+  const go = (n = 0) => {
+    const to = step + n
+    if (n === 0 || to < 0 || to >= steps.length) return
+    step = to
+    setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate', { state: steps[step].state })))
+  }
+  const path = (url) => (url == null ? steps[step].path : new URL(String(url), `http://demo${steps[step].path}`).pathname)
+  Object.defineProperty(window, 'history', { configurable: true, value: {
+    get length() { return steps.length }, get state() { return steps[step].state }, get path() { return steps[step].path },
+    scrollRestoration: 'manual',
+    pushState(state, _title, url) { steps.splice(step + 1, Infinity, { state, path: path(url) }); step += 1 },
+    replaceState(state, _title, url) { steps[step] = { state, path: path(url) } },
+    go, back: () => go(-1), forward: () => go(1),
+  } })
   const local = new MemoryStorage()
   for (const [key, value] of Object.entries(storage(session))) local.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
   // A token refused at once would reload forever, so within 3 s only a visitor who has tapped starts it again, and only once.
@@ -56,6 +74,18 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
 
+  // Alerts: a phone's push service, as far as the app can tell. The server's alert goes to the page, which draws it.
+  if (app === 'player') {
+    const endpoint = `https://fcm.googleapis.com/fcm/send/demo-player-${who}`
+    const keys = { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) }
+    let subscribed = true // the evening's players have alerts on
+    const subscription = { endpoint, keys, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => { subscribed = false; return true } }
+    const pushManager = { getSubscription: async () => (subscribed ? subscription : null), subscribe: async () => { subscribed = true; return subscription } }
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager }) } })
+    Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} })
+    Object.defineProperty(window, 'Notification', { configurable: true, value: { permission: 'granted', requestPermission: async () => 'granted' } })
+  }
+
   // The line to the server, and what is waiting on it.
   let signal = true
   const waiting = new Map()
@@ -64,10 +94,32 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   line.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id) }
   tell({ hello: true }, [port2])
 
+  // Shown or put away by the page, as a phone shows an app or puts it in the background: the umpire app
+  // sends what it holds, the player app brings itself up to date. The browser's own hiding still counts.
+  let shown = true
+  const own = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState').get
+  const state = () => (own.call(document) === 'hidden' || !shown ? 'hidden' : 'visible')
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: state })
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => state() === 'hidden' })
+  const changed = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+
+  // From the page: the signal, shown or not, up to date now (after Tonight's job), go to an alert's page.
   window.addEventListener('message', (event) => {
-    if (event.origin !== location.origin || event.source !== window.parent || typeof event.data?.signal !== 'boolean') return
-    signal = event.data.signal
-    window.dispatchEvent(new Event(signal ? 'online' : 'offline'))
+    if (event.origin !== location.origin || event.source !== window.parent) return
+    const { data } = event
+    if (typeof data?.signal === 'boolean') {
+      signal = data.signal
+      window.dispatchEvent(new Event(signal ? 'online' : 'offline'))
+    }
+    if (typeof data?.shown === 'boolean' && data.shown !== shown) {
+      shown = data.shown
+      changed()
+    }
+    if (data?.refresh === true) changed()
+    if (typeof data?.go === 'string' && data.go.startsWith('/')) {
+      window.history.pushState(null, '', data.go)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }
   })
 
   window.fetch = async (input, { method = 'GET', body, headers = {}, signal: abort } = {}) => {
