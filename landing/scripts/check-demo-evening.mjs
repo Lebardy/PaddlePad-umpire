@@ -82,5 +82,14 @@ await writeTables(bare, { admin_activity: [{ id: 1, action: 't', summary: 'one' 
 check('rows may have different columns: each keeps its own, and what no row has takes its default', (await bare.query('SELECT admin_id FROM admin_activity ORDER BY id')).rows.map((r) => r.admin_id), [null, ids.admin])
 await bare.close()
 
+// The player demo shows no level before tonight's job: the app names levels only when the latest run's levels are all filled (levelLookup).
+const { levelLookup } = await import('../../server/src/open-play-store.js')
+const evening = await openDatabase()
+await evening.exec(schema)
+await writeTables(evening, tables)
+const { levelOf } = await levelLookup((...a) => evening.query(...a))
+check('last night’s run gives the player demo’s people no level yet', player.people.map((p) => levelOf(p.id)), player.people.map(() => null))
+await evening.close()
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
