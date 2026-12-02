@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { currentPath } from './navigation.js'
 
 /** The tab named in the address, if it is one of `allowed`; else `fallback`. */
 export function readTab(search, allowed, fallback) {
@@ -19,7 +20,7 @@ export function useTabParam(allowed, fallback) {
   function setTab(id) {
     const params = new URLSearchParams(window.location.search)
     params.set('tab', id)
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}`)
+    window.history.replaceState(window.history.state, '', `${currentPath()}?${params}`)
     setPicked(id)
   }
   return [picked ?? first, setTab]
