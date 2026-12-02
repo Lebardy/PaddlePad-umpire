@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f5c4a"/>
+  <g transform="translate(256 236) rotate(-35)">
+    <rect x="-86" y="-150" width="172" height="200" rx="80" fill="#f2b632"/>
+    <rect x="-20" y="40" width="40" height="120" rx="14" fill="#f2b632"/>
+  </g>
+  <circle cx="352" cy="140" r="34" fill="#ffffff"/>
+  <text x="256" y="452" font-family="DejaVu Sans" font-weight="bold" font-size="76" fill="#ffffff" text-anchor="middle">BAYAWAK</text>
+</svg>

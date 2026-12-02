@@ -200,12 +200,17 @@ await db.query('UPDATE matches SET highlights = $2::uuid[] WHERE id = $1', [film
 
 const tonightJob = await job(false)
 if (tonightJob.status !== 'dry-run') throw new Error(`Tonight's job did not run: ${JSON.stringify(tonightJob).slice(0, 300)}`)
+// The admin demo's part, after Tonight's job as it was first added (admin.mjs).
+const { addAdmins } = await import('./admin.mjs')
+const { signAdminToken } = await import('../../../server/src/auth.js')
+const admins = await addAdmins({ db, api: call, at: AT, signAdminToken, signToken, keepOut: players.map((x) => x.id) })
 const evening = {
   tonightJob: tonightJob.payload,
   at: new Date(AT).toISOString(),
   player: { people: players.map(({ id, name }) => ({ id, name })) },
   umpire: { people: umpires.map(({ id, name }) => ({ id, name })), view: { name: 'match', matchId: live, sessionId: tonight } },
   filmed: { matchId: filmed.id, sessionId: filmed.sessionId },
+  admin: { people: admins },
   tables: await readTables(db),
 }
 writeFileSync(new URL('./evening.json', import.meta.url), JSON.stringify(evening))

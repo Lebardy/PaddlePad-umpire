@@ -22,14 +22,15 @@ const { at, umpire, player, tonightJob, filmed: shown, tables } = JSON.parse(tex
 check('it starts on the evening of 5 December 2026 in Manila', at, '2026-12-05T10:40:00.000Z')
 check('under 2 MB', text.length < 2_000_000)
 check('every email address is an example', (text.match(/[\w.]+@[\w.]+/g) ?? []).filter((e) => !e.endsWith('@example.com')), [])
-check('no password, sign-in or push key', (tables.umpires ?? []).every((u) => u.password_hash === 'x') && (tables.players ?? []).every((p) => [null, 'x'].includes(p.password_hash ?? null) && !p.google_sub)
+check('no password, sign-in or push key', (tables.umpires ?? []).every((u) => u.password_hash === 'x') && (tables.admins ?? []).every((a) => a.password_hash === 'x' && !a.google_sub) && (tables.players ?? []).every((p) => [null, 'x'].includes(p.password_hash ?? null) && !p.google_sub)
   && (tables.push_subscriptions ?? []).every((s, i) => s.endpoint === `https://fcm.googleapis.com/fcm/send/demo-player-${i}` && s.p256dh === `B${'A'.repeat(86)}` && s.auth === 'A'.repeat(22)))
 check('exactly the two players have alerts on, and a sign-in only (no claim code)', [(tables.push_subscriptions ?? []).length, tables.players.filter((p) => p.username).every((p) => p.claim_code === null)], [2, true])
 check('the player demo’s two have a sign-in, and only they', tables.players.filter((p) => p.username).map((p) => p.id).sort(), player.people.map((p) => p.id).sort())
 check('last night’s rating run is in, and Tonight’s job is ready', [tables.rating_runs?.length, tonightJob?.status, tonightJob?.ratings.length > 0, tables.player_ratings?.length === tonightJob?.ratings.length], [1, 'completed', true, true])
 check('open play still to come tonight and this week', tables.open_plays.filter((o) => Date.parse(o.starts_at) > Date.parse(at)).length, 3)
 check('never says club', /club/i.test(text), false)
-check('two umpires, at one place', [umpire.people.map((p) => p.name), tables.umpires.length, tables.facilities.length], [['Benigno Salonga', 'Cecilia Datu'], 2, 1])
+const place = tables.facilities.find((f) => f.name === 'Sampaguita Pickle Courts')
+check('two umpires, both at the first place', [umpire.people.map((p) => p.name), tables.umpires.length, tables.umpires.every((u) => u.facility_id === place.id)], [['Benigno Salonga', 'Cecilia Datu'], 2, true])
 check('it opens on a match that is in it', tables.matches.some((m) => m.id === umpire.view.matchId && m.session_id === umpire.view.sessionId && m.status === 'in_progress'))
 check('everyone has played', tables.players.filter((p) => !tables.matches.some((m) => [...m.team_a, ...m.team_b].includes(p.id))).map((p) => p.name), [])
 check('nothing happens after it starts', tables.match_events.filter((e) => Date.parse(e.at) > Date.parse(at)).length, 0)
@@ -41,7 +42,7 @@ const filmed = tables.matches.find((m) => m.id === video.match_id)
 check('one film, the place’s, ready, under its file’s name', [tables.match_videos.length, video.source, video.side, video.state, video.file_key], [1, 'facility', null, 'ready', 'film.mp4'])
 check('on a finished match of the player demo’s two, scored by Benigno, that the evening names', [filmed.status, filmed.recorded_by === tables.umpires.find((u) => u.name === 'Benigno Salonga').id,
   [...filmed.team_a, ...filmed.team_b].some((id) => player.people.some((p) => p.id === id)), shown.matchId === filmed.id && shown.sessionId === filmed.session_id], ['completed', true, true, true])
-check('the place films its matches', tables.facilities[0].films_matches, true)
+check('the place films its matches', place.films_matches, true)
 // Its header ('moov') first: a browser can jump in it, and the player app can cut highlights from it.
 check('the file is the one the row describes, under 10 MB, header first', [video.bytes === film.length, film.length < 10_000_000, film.toString('latin1', 4, 8), film.toString('latin1', film.readUInt32BE(0) + 4, film.readUInt32BE(0) + 8)], [true, true, 'ftyp', 'moov'])
 const taps = tables.match_events.filter((e) => e.match_id === filmed.id && e.type === 'rally').map((e) => Date.parse(e.at))
@@ -49,6 +50,23 @@ check('it starts before the first rally and ends after the last', [Date.parse(vi
 // A rally fills the time to the one before it, so the ball is moving when a point is jumped to: no still stretch of 5 s inside the match.
 const frozen = spawnSync('ffmpeg', ['-v', 'info', '-i', new URL('../demo/evening/film.mp4', import.meta.url).pathname, '-vf', 'freezedetect=n=-60dB:d=5', '-an', '-f', 'null', '-'], { encoding: 'utf8' }).stderr
 check('the ball keeps moving: a still stretch of 5 s or more only before the first rally and after the last', [...frozen.matchAll(/freeze_start: ([\d.]+)/g)].map((m) => Number(m[1])).filter((t) => t > 5 && t < video.duration_ms / 1000 - 6), [])
+// The admin demo's part (admin.mjs).
+{
+  const { admin } = JSON.parse(text)
+  const hub = tables.facilities.find((f) => f.id !== place.id)
+  const role = (p) => { const row = tables.admins.find((x) => x.id === p.id); return [p.name, row.role, row.facility_id === place.id, row.password_hash, row.google_sub ?? null] }
+  check('the admin demo’s two: the first place’s manager, then the owner; no real sign-in', admin.people.map(role), [['Rosario Lacuesta', 'manager', true, 'x', null], ['Estela Mangubat', 'owner', false, 'x', null]])
+  check('a second facility with a logo and its own manager; the first has no logo', [tables.facilities.length, tables.facility_logos.map((l) => l.facility_id === hub.id), tables.admins.filter((a) => a.facility_id === hub.id).length], [2, [true], 1])
+  check('no setup link waits', (tables.admin_setup_links ?? []).length, 0)
+  check('an invite waits at the first place', tables.invites.filter((i) => !i.used_at && Date.parse(i.expires_at) > Date.parse(at)).length, 1)
+  const voided = tables.matches.filter((m) => m.voided_by_admin)
+  check('one flagged match voided by the manager, of nobody in the player demo, after it was played', [voided.length, voided[0]?.voided_by_admin === admin.people[0].id,
+    [...voided[0].team_a, ...voided[0].team_b].some((id) => player.people.some((p) => p.id === id)), Date.parse(voided[0].voided_at) > Date.parse(voided[0].ended_at)], [1, true, false, true])
+  check('a player entered twice, under a misspelt name, never in a match together', [tables.players.filter((p) => /^Nestor Pache[ck]o$/.test(p.name)).length,
+    tables.matches.some((m) => ['Nestor Pacheco', 'Nestor Pacheko'].every((n) => [...m.team_a, ...m.team_b].includes(tables.players.find((p) => p.name === n).id)))], [2, false])
+  const done = [...tables.admin_activity].sort((x, y) => Number(x.id) - Number(y.id)).map((a) => Date.parse(a.created_at))
+  check('what the admins did happened before the evening, in the order it was done', done.every((t, i) => t < Date.parse(at) && (i === 0 || t > done[i - 1])))
+}
 check('three of its rallies are starred', [filmed.highlights.length, filmed.highlights.every((id) => tables.match_events.some((e) => e.id === id && e.match_id === filmed.id && e.type === 'rally'))], [3, true])
 
 // Rows go into a database and come back as they were, identity columns too.
