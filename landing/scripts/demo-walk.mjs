@@ -482,6 +482,7 @@ const before = await played()
 
 // The app switch: score the live match to its end in the umpire app, and it is in her list.
 check('the app switch goes to the umpire app', await pbar('Umpire') && await until(`location.hash === '#umpires' && !!document.querySelector('.demo[data-demo=umpires] .demo-screen.is-ready')`, 20000))
+check('focus is on the Umpire app button, which was pressed', await until(`document.activeElement.closest('.demo-apps') && document.activeElement.textContent.trim() === 'Umpire' && document.activeElement.getAttribute('aria-pressed') === 'true'`, 2000))
 check('on the page as the player app was', await js(`[!!document.querySelector('.demo[data-demo=umpires] dialog[open]'), !!document.querySelector('dialog:modal')]`), [true, false])
 await until(`!!${D}.querySelector('.ending-btn')`)
 for (let i = 0; i < 12 && await js(`!!${D}.querySelector('.ending-btn')`); i++) await point('Put-away', 'Lourdes Quiambao')
@@ -533,6 +534,18 @@ check('390 px: full screen', await drawnAs(MARISOL) && await js(`!!${P}.querySel
 check('390 px: the bar fits, in two lines of icons', await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return b.scrollWidth <= b.clientWidth && b.offsetHeight < 140 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
 check('390 px: the umpire app, also full screen', await pbar('Umpire') && await until(`!!document.querySelector('.demo[data-demo=umpires] dialog:modal') && !document.querySelector('.demo[data-demo=players] dialog:modal')`, 20000))
 check('390 px: Back closes it, on the tab it is in', await bar('Back') && await until(`!document.querySelector('dialog:modal')`) && await js(`[location.hash, document.getElementById('umpires').hidden, history.state?.demo ?? null]`), ['#umpires', false, null])
+// Back from full screen leaves the bar on the page; on a narrow page it stays to icons.
+for (const width of [320, 390]) {
+  await size(width, 700)
+  await open(`${PAGE}/`, 800)
+  await open(`${PAGE}/#players`, 1500)
+  await js(`${P}.querySelector('.demo-start').click()`)
+  await drawnAs(MARISOL)
+  await js('history.back()')
+  await until(`!document.querySelector('dialog:modal')`, 3000)
+  await sleep(500)
+  check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 6 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
+}
 
 const bad = events.filter((e) => (e.method === 'Runtime.exceptionThrown' && !/only runs inside the landing page/.test(JSON.stringify(e.params)))
   || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')

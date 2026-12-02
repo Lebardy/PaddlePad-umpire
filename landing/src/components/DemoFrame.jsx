@@ -26,6 +26,8 @@ export default function DemoFrame({ tab, demo }) {
   const leaving = useRef(false)
   const latest = useRef(null)
   const stepped = useRef(false)
+  const toApp = useRef(false)
+  const focusApp = () => place.current?.querySelector('.demo-apps [aria-pressed="true"]')?.focus({ preventScroll: true })
   const frames = useRef({})
   const [scale, setScale] = useState(null)
   const [inView, setInView] = useState(false) // its tab is the one shown
@@ -93,7 +95,7 @@ export default function DemoFrame({ tab, demo }) {
   }, [toast])
 
   // An alert to one of this demo's players, drawn over the app as the phone would; it goes after 8 s.
-  const ringing = Boolean(demo.job && state.mode && alert && alert.run === run && alert.n > seen)
+  const ringing = Boolean(demo.job && state.mode && open && inView && alert && alert.run === run && alert.n > seen)
   useEffect(() => {
     if (!ringing) return
     // On the page the app's top can be under the bars; bring the card out from under them.
@@ -115,7 +117,12 @@ export default function DemoFrame({ tab, demo }) {
       leaving.current = false
       setShown(true)
     } else if (mode === 'full') openFull()
-    else requestAnimationFrame(() => place.current?.scrollIntoView({ block: 'start' }))
+    else requestAnimationFrame(() => {
+      place.current?.scrollIntoView({ block: 'start' })
+      // Showing the dialog takes focus; if it is not shown yet, the effect below puts focus back on the button.
+      if (dialog.current?.open) focusApp()
+      else toApp.current = true
+    })
     show(state.mode ? who : 0, mode)
     // Only a new jump opens it; what it reads besides is as it stands then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,13 +208,14 @@ export default function DemoFrame({ tab, demo }) {
   }
   async function runJob() {
     if (busy) return
+    const mine = serverRun()
     setBusy(true)
     try {
       await (await server()).tonight()
       for (const i of state.people) post(i, { refresh: true })
       say('Ratings updated · prepared result')
     } catch {
-      say('Tonight’s job did not run')
+      if (serverRun() === mine) say('Tonight’s job did not run')
     } finally {
       setBusy(false)
     }
@@ -233,6 +241,7 @@ export default function DemoFrame({ tab, demo }) {
     if (!box || !open) return
     if (!full) {
       box.show()
+      if (toApp.current) { toApp.current = false; focusApp() }
       return () => box.close()
     }
     box.showModal()
