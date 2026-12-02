@@ -624,7 +624,9 @@ const A = `document.querySelector('.demo[data-demo=courts]')`
 const AF = `${A}.querySelector('.demo-screen iframe:not([hidden])')`
 const AD = `${AF}.contentDocument`
 const shows = (text) => `(${AD}?.getElementById('root')?.innerText ?? '').includes(${JSON.stringify(text)})`
-const nav = (label) => js(`[...${AD}.querySelectorAll('nav a')].find((a) => a.textContent.trim().toUpperCase() === ${JSON.stringify(label.toUpperCase())})?.click()`)
+const nav = (label) => js(`(() => { const a = [...${AD}.querySelectorAll('nav a')].find((a) => a.textContent.trim().toUpperCase() === ${JSON.stringify(label.toUpperCase())}); a?.click(); return !!a })()`)
+const titled = (text) => `[...${AD}.querySelectorAll('main h1')].some((h) => h.textContent.trim() === ${JSON.stringify(text)})`
+console.log('Courts')
 await size(1440, 1000)
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#courts`, 1500)
@@ -634,9 +636,9 @@ const fine = `${AD}.querySelectorAll('button[aria-label="Looks fine"]').length`
 const flagged = await js(fine)
 await js(`${AD}.querySelector('button[aria-label="Looks fine"]').click()`)
 check('she marks a flagged match as fine, and it leaves her list', [flagged >= 2, await until(`${fine} === ${flagged - 1}`)], [true, true])
-for (const page of ['Open play', 'Players', 'Umpires', 'Facility', 'Activity']) {
-  await nav(page)
-  check(`her ${page} page opens`, await until(`!${shows('There’s no page here')} && !${AD}.querySelector('.skeleton, [aria-busy="true"]') && ${AD}.querySelector('main')?.innerText.length > 40`))
+for (const [page, title] of [['Open play', 'Open play'], ['Players', 'Players'], ['Umpires', 'Umpires'], ['Facility', 'Sampaguita Pickle Courts'], ['Activity', 'Activity']]) {
+  const clicked = await nav(page)
+  check(`her ${page} page opens`, [clicked, await until(`${titled(title)} && !${shows('There’s no page here')} && !${AD}.querySelector('.skeleton, [aria-busy="true"]') && ${AD}.querySelector('main')?.innerText.length > 40`)], [true, true])
 }
 await js(`${AD}.querySelector('a[href="/account"]')?.click()`)
 await until(shows('YOUR NAME'))
@@ -644,14 +646,18 @@ await js(`(() => { const f = ${AD}.querySelector('form'); const i = f.querySelec
 check('changing her own name is not in this demo, as the page says', await until(`${A}.querySelector('.demo-toast')?.textContent === 'Not in this demo'`))
 await js(`[...${A}.querySelectorAll('.demo-people button')][1].click()`)
 check('the owner is the second person, on every facility', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Estela Mangubat')} && ${shows('WORTH A LOOK')}`, 20000))
-await nav('Facilities')
-check('the facility with a logo shows it, sent through the page', await until(`[...${AD}.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 0)`))
-for (const page of ['Managers', 'Activity', 'Overview']) {
-  await nav(page)
-  check(`her ${page} page opens`, await until(`!${shows('There’s no page here')} && ${AD}.querySelector('main')?.innerText.length > 40`))
+const facilitiesOpened = await nav('Facilities')
+check('the logo shows on the Bayawak Paddle Hub row, sent through the page', [facilitiesOpened, await until(`${titled('Facilities')} && [...${AD}.querySelectorAll('tr, .card')].some((r) => r.textContent.includes('Bayawak Paddle Hub') && [...r.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 0))`)], [true, true])
+for (const [page, title] of [['Managers', 'Managers'], ['Activity', 'Activity'], ['Overview', 'Overview']]) {
+  const clicked = await nav(page)
+  check(`her ${page} page opens`, [clicked, await until(`${titled(title)} && !${shows('There’s no page here')} && ${AD}.querySelector('main')?.innerText.length > 40`)], [true, true])
 }
-await js(`${AD}.querySelector('button[aria-label="Sign out"], button[title="Sign out"]')?.click()`)
-check('signing out starts her site again, signed in, on the same evening', await until(`${shows('Estela Mangubat')}`, 15000))
+await nav('Managers')
+await until(titled('Managers'))
+const signOut = `${AD}.querySelector('button[aria-label="Sign out"]')`
+check('the Sign out button is there on another page', await js(`!!${signOut}`))
+await js(`${signOut}?.click()`)
+check('signing out starts her site again, signed in, on its first page', await until(`!${titled('Managers')} && ${shows('Estela Mangubat')} && ${shows('WORTH A LOOK')}`, 15000))
 
 check('nothing stays on the visitor’s device, after the player demo too', await js(kept), [0, 0, 0, 0])
 
