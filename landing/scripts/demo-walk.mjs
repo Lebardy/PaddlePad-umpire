@@ -741,17 +741,19 @@ check('no request to anywhere but the page and the fonts', [...new Set(outside)]
 if (posters === '--posters') {
   for (const [tab, app] of [['umpires', 'umpire'], ['players', 'player'], ['courts', 'admin']]) {
     const frame = `document.querySelector('.demo[data-demo=${tab}] .demo-screen iframe:not([hidden])')`
+    // The size first: the page must load wide, or the Courts demo (needs 1024 px) shows its line instead of Try it.
+    await send('Emulation.setDeviceMetricsOverride', { width: 1152 + 48 + 24, height: 1000, deviceScaleFactor: 1, mobile: false })
     await open(`${PAGE}/`, 800)
     await open(`${PAGE}/#${tab}`, 1800)
-    await send('Emulation.setDeviceMetricsOverride', { width: 1152 + 48 + 24, height: 1000, deviceScaleFactor: 1, mobile: false })
     await sleep(500)
     await js(`document.querySelector('.demo[data-demo=${tab}] .demo-start').click()`)
     await until(`!!document.querySelector('.demo[data-demo=${tab}] .demo-screen.is-ready')`, 20000)
     await sleep(800)
     await js(`document.querySelector('.topbar').style.display = 'none'; ${frame}.scrollIntoView({ block: 'start' }); ${frame}.contentDocument.documentElement.style.scrollbarWidth = 'none'`)
     await sleep(500)
+    // Inside the window, so the capture does not resize it (a 1 px window would put the Courts demo away).
     const box = await js(`(() => { const r = ${frame}.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height, scale: 1 } })()`)
-    await shot(new URL(`../public/demo-${app}.webp`, import.meta.url).pathname, { format: 'webp', quality: 82, clip: box, captureBeyondViewport: true })
+    await shot(new URL(`../public/demo-${app}.webp`, import.meta.url).pathname, { format: 'webp', quality: 82, clip: box })
     console.log(`  wrote landing/public/demo-${app}.webp`)
   }
 }
