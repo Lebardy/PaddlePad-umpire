@@ -115,6 +115,31 @@ await size(1280, 900)
 await open(`${PAGE}/`, 4000)
 await open(`${PAGE}/#umpires`, 2500)
 check('nothing of the app is fetched before Try it', events.some((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('/demo/')), false)
+
+// The launch video is on See it only; on a phone or tablet See it shows both devices side by side, on one screen.
+const watchShown = () => js(`!!document.querySelector('.watch')?.offsetParent`)
+check('the launch video is under the demo tabs no more', [await watchShown(), (await open(`${PAGE}/#players`, 600), await watchShown()), (await open(`${PAGE}/#courts`, 600), await watchShown())], [false, false, false])
+await open(`${PAGE}/#see-it`, 800)
+check('and is on See it', await watchShown())
+await js(`document.querySelector('.watch-play').click()`)
+const LV = `document.querySelector('.watch video')`
+// A script's click is no tap, so the browser may refuse to play it with sound; what it was given is what counts.
+check('it is fetched whole and can jump', await until(`${LV}.currentSrc.startsWith('blob:') && ${LV}.seekable.length > 0 && ${LV}.seekable.end(0) > 20`, 15000))
+await js(`(${LV}.muted = true, ${LV}.play())`) // muted, a browser plays it without a tap
+await until(`!${LV}.paused`, 3000)
+await js(`document.getElementById('tab-players').click()`)
+check('leaving See it stops it', await until(`${LV}.paused`, 2000))
+await open(`${PAGE}/#see-it`, 800)
+for (const [w, h] of [[390, 844], [768, 1024]]) {
+  await size(w, h)
+  await sleep(600)
+  check(`at ${w} px See it shows the tablet and the phone side by side, the story on one screen`, await js(`(() => {
+    const t = document.querySelector('[data-screen=tablet]').getBoundingClientRect(), p = document.querySelector('[data-screen=phone]').getBoundingClientRect()
+    return t.right <= p.left && t.top < p.bottom && p.top < t.bottom && document.querySelector('.story').getBoundingClientRect().height <= innerHeight
+  })()`))
+}
+await size(1280, 900)
+await open(`${PAGE}/#umpires`, 1500)
 const from = Date.now()
 check('Try it opens it', await start())
 console.log(`       drawn after ${Date.now() - from} ms`)
@@ -217,6 +242,12 @@ await open(`${PAGE}/#umpires`, 1800)
 await js(`document.querySelector('.demo[data-demo=umpires] .demo-start').click()`)
 check('a failed download says so and to check the connection, with a way on', await until(`document.querySelector('.demo[data-demo=umpires] .demo-note')?.innerText.startsWith('Could not start. Check the connection.') && document.querySelectorAll('.demo[data-demo=umpires] .demo-note button').length === 2`))
 await shot(join(outDir, 'umpire-could-not-start.png'))
+await js(`[...document.querySelectorAll('.demo[data-demo=umpires] .demo-note button')].find((b) => b.textContent.includes('Watch')).click()`)
+check('Watch the video opens See it, where the video is', await until(`location.hash === '#see-it' && !!document.querySelector('.watch')?.offsetParent && document.querySelector('.watch').getBoundingClientRect().top < innerHeight`, 3000))
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#umpires`, 1800)
+await js(`document.querySelector('.demo[data-demo=umpires] .demo-start').click()`)
+await until(`document.querySelectorAll('.demo[data-demo=umpires] .demo-note button').length === 2`)
 await send('Network.setBlockedURLs', { urls: [] })
 await js(`document.querySelector('.demo[data-demo=umpires] .demo-note button').click()`)
 check('and Try again starts it', await until(READY, 20000))
@@ -587,7 +618,7 @@ await js(`${P}.querySelector('.demo-start').click()`)
 await drawnAs(MARISOL)
 await go(`/matches/${filmed.id}`)
 const PV = `${PD}.querySelector('video.match-video')`
-check('her filmed match has the sample film', await until(`${PV}?.currentSrc.endsWith('/demo/film.mp4')`, 10000))
+check('her filmed match has the sample film, played from memory', await until(`${PV}?.dataset.demoSrc?.endsWith('/demo/film.mp4') && ${PV}.currentSrc.startsWith('blob:')`, 10000))
 await js(`[...${PD}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Point 3,')).click()`)
 check('a point plays from its moment in the film', await until(`${PV}.readyState >= 2 && !${PV}.paused && ${PV}.currentTime > 10`, 10000))
 const saved = join(profile, 'saved')
@@ -607,7 +638,7 @@ await inside('.session-item', evening.tables.sessions.find((x) => x.id === filme
 const pairing = `${nameOf(filmed.team_a[0])} / ${nameOf(filmed.team_a[1])} vs ${nameOf(filmed.team_b[0])} / ${nameOf(filmed.team_b[1])}`
 await until(`[...${D}.querySelectorAll('button')].some((b) => b.textContent.includes(${JSON.stringify(pairing)}))`)
 await inside('button', pairing)
-check('Benigno’s filmed match has it too', await until(`${D}.querySelector('video')?.currentSrc.endsWith('/demo/film.mp4') && ${D}.querySelector('video').readyState >= 2`, 10000))
+check('Benigno’s filmed match has it too', await until(`${D}.querySelector('video')?.dataset.demoSrc?.endsWith('/demo/film.mp4') && ${D}.querySelector('video').readyState >= 2`, 10000))
 const stars = () => js(`[...${D}.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Remove highlight').length`)
 const starred = await stars()
 await js(`[...${D}.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Highlight').click()`)

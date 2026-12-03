@@ -31,6 +31,7 @@ check('query and hash ride along', forwardTarget(at('/claim/AB12', { search: '?x
 check('a match page', forwardTarget(at('/matches/0b6e'), PLAY), `${PLAY}/matches/0b6e`)
 check('the rating page', forwardTarget(at('/rating'), PLAY), `${PLAY}/rating`)
 check('an old home-screen icon opens the player app', forwardTarget(at('/', { standalone: true }), PLAY), `${PLAY}/`)
+check('but a link to a tab inside an installed app stays here (the maintenance page sends people to the demos)', forwardTarget(at('/', { standalone: true, hash: '#players' }), PLAY), null)
 check('a trailing slash on the setting is not doubled', forwardTarget(at('/rating'), `${PLAY}/`), `${PLAY}/rating`)
 check('without a setting nothing forwards', forwardTarget(at('/rating'), ''), null)
 check('index.html counts as home', forwardTarget(at('/index.html'), PLAY), null)

@@ -214,8 +214,15 @@ export default function DemoFrame({ tab, demo }) {
     show(i, mode)
   }
   function watchInstead() {
-    if (full) leave()
-    setTimeout(() => document.querySelector('.watch')?.scrollIntoView(), 100)
+    // The video is on See it only: open that tab, then go down to it. Full screen, after the step back has landed.
+    const go = () => {
+      history.replaceState(null, '', '#see-it')
+      dispatchEvent(new HashChangeEvent('hashchange'))
+      setTimeout(() => document.querySelector('.watch')?.scrollIntoView(), 100)
+    }
+    if (!full) return go()
+    addEventListener('popstate', () => setTimeout(go), { once: true })
+    leave()
   }
   // Another person: their app, brought up to date with what the others did meanwhile (shown again, below).
   function pick(i) {

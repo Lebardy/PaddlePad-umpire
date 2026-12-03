@@ -15,6 +15,12 @@ export default function TopBoard({ seeIt }) {
   const [tab, setTab] = useState(() => tabFromHash(location.hash))
   const tabs = useRef({})
 
+  // The launch video sits under the panels and belongs to See it alone (Sections.css): the demo tabs have their own.
+  useEffect(() => {
+    document.documentElement.dataset.tab = tab
+    if (tab !== 'see-it') document.querySelector('.watch video')?.pause() // hidden, it would play on unheard of
+  }, [tab])
+
   useEffect(() => {
     const onHash = () => setTab(tabFromHash(location.hash))
     addEventListener('hashchange', onHash)

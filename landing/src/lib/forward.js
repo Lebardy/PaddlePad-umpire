@@ -5,7 +5,8 @@
 // (/claim/CODE), shared match links and home-screen icons all point
 // here. Every path but / is the player app's, and goes there with its
 // query and hash. / is this page -- unless it is running as an
-// installed app, which can only be an old player-app icon.
+// installed app with no hash, which can only be an old player-app icon
+// (a link to a tab, like the maintenance page's Try the demo, has one).
 //
 // Inlined into index.html at build time (see vite.config.js) so it runs
 // before anything loads. Keep it one function with no imports.
@@ -18,6 +19,6 @@ export function forwardTarget(place, playerUrl) {
   if (demo) return demo[1] && demo[2] ? `/demo/${demo[1]}/` : '/'
   if (!playerUrl) return null
   const home = place.pathname === '/' || place.pathname === '/index.html'
-  if (home && !place.standalone) return null
+  if (home && (!place.standalone || place.hash)) return null
   return playerUrl.replace(/\/$/, '') + (home ? '/' : place.pathname + place.search + place.hash)
 }
