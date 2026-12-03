@@ -6,7 +6,7 @@
 // ============================================================
 
 import { readFileSync } from 'node:fs'
-import { DEMOS, canTry, demoTabs, frameScale } from '../src/lib/demos.js'
+import { DEMOS, canTry, demoTabs, frameScale, tooSmall } from '../src/lib/demos.js'
 import { TABS } from '../src/lib/tabs.js'
 
 let pass = 0
@@ -25,6 +25,7 @@ check('under 70% it opens full screen', frameScale({ width: 1024, room: 720, scr
 check('exactly 70% stays on the page', frameScale({ width: 1000, room: 724, screen: 800 }), 0.7)
 check('a phone always opens full screen', frameScale({ width: 390, room: 690, screen: 699 }), null)
 check('three hints each, every one with an icon', Object.values(DEMOS).map((d) => d.hints.filter((h) => h.icon && h.text).length), Object.values(DEMOS).map(() => 3))
+check('only the Courts demo needs 1024 px, and 1023 is too small for it', [Object.entries(DEMOS).filter(([, d]) => d.minScreen).map(([tab, d]) => [tab, d.minScreen]), tooSmall(DEMOS.courts, 1023), tooSmall(DEMOS.courts, 1024), tooSmall(DEMOS.players, 320), tooSmall(DEMOS.umpires, 390)], [[['courts', 1024]], true, false, false, false])
 check('never says club', /club/i.test(JSON.stringify(DEMOS)), false)
 
 const AGENTS = {

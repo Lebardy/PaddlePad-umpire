@@ -72,7 +72,10 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     const soon = performance.now() - started <= 3000
     if (soon && (restarted || !navigator.userActivation?.hasBeenActive)) return
     if (soon) window.name = 'demo-restarted'
-    location.reload()
+    // The page signs this person in again first, for the token that was refused may be a paused person's. If it cannot, the frame is not started on a token that will not work: the page is told.
+    const again = demos.resign?.(here)
+    if (!again) return location.reload()
+    again.then(() => location.reload(), () => tell({ failed: true }))
   }
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })

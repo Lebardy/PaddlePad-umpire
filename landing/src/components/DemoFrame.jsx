@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { crashed, downloaded, latestAlert, reset, server, serverRun, subscribe } from '../lib/demoServer.js'
-import { DEMOS, EDGE, demoTabs, frameScale } from '../lib/demos.js'
+import { DEMOS, EDGE, demoTabs, frameScale, tooSmall } from '../lib/demos.js'
 import { jump, jumping, subscribeJump, take } from '../lib/jump.js'
 import { TABS } from '../lib/tabs.js'
 import { useReducedMotion } from '../lib/hooks.js'
@@ -39,6 +39,7 @@ export default function DemoFrame({ tab, demo }) {
   const [toast, setToast] = useState(null) // { text }, a new one each time
   const [seen, setSeen] = useState(0) // the last alert put away
   const [busy, setBusy] = useState(false) // Tonight's job running
+  const [small, setSmall] = useState(() => tooSmall(demo, window.innerWidth)) // the window is under what this demo's app needs
 
   // What is kept belongs to one run of the server; a reset anywhere closes it.
   const state = kept.run === run ? kept : CLOSED
@@ -64,6 +65,19 @@ export default function DemoFrame({ tab, demo }) {
     return () => watch.disconnect()
   }, [demo])
 
+  useEffect(() => {
+    const check = () => setSmall(tooSmall(demo, window.innerWidth))
+    check()
+    addEventListener('resize', check)
+    return () => removeEventListener('resize', check)
+  }, [demo])
+  // Turned too small while open (a tablet turned upright): the demo is put away, and what was done stays for when it is wide again.
+  useEffect(() => {
+    if (!small || !state.mode) return
+    if (modal) leave()
+    else if (open) change({ mode: null })
+  }, [small]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // What the apps say: one has drawn itself, or was asked for something left out.
   useEffect(() => {
     const hear = (event) => {
@@ -78,6 +92,8 @@ export default function DemoFrame({ tab, demo }) {
         if (path) { delete alertPath.current[`${run}:${i}`]; event.source.postMessage({ go: path }, location.origin) }
         change((was) => ({ ready: { ...was.ready, [i]: true }, off: { ...was.off, [i]: false }, error: Number(i) === was.who ? false : was.error }))
       }
+      // Its sign-in was refused and the page could not make a new one (a person paused since): the frame goes, and Try again signs in anew.
+      if (event.data.failed) change((was) => ({ people: was.people.filter((p) => String(p) !== i), ready: { ...was.ready, [i]: false }, error: Number(i) === was.who ? 'other' : was.error }))
       if (event.data.notInDemo) say('Not in this demo')
     }
     addEventListener('message', hear)
@@ -115,6 +131,7 @@ export default function DemoFrame({ tab, demo }) {
     if (wanted?.tab !== tab) return
     const it = take(tab)
     if (!it) return
+    if (tooSmall(demo, window.innerWidth)) return // the notice is shown instead
     const fits = frameScale({ width: demo.width, room: place.current?.clientWidth ?? 0, screen: window.innerWidth }) !== null
     const mode = it.full || !fits ? 'full' : 'page'
     if (it.full) {
@@ -323,7 +340,13 @@ export default function DemoFrame({ tab, demo }) {
     <div className={`demo${reduced ? ' still' : ''}`} ref={place} data-demo={tab}>
       {!modal && bar}
       <div className={`demo-device ${demo.device}`} style={{ maxWidth: demo.width * (scale ?? 1) + EDGE }}>
-        {!page && (
+        {!page && small && (
+          <div className="demo-start is-notice" style={{ aspectRatio: `${demo.width} / ${demo.height}` }}>
+            <img src={`/demo-${demo.app}.webp`} alt="" width={demo.width} height={demo.height} loading="lazy" />
+            <p className="demo-note" role="status"><Icon name="tablet" size={22} /> Made for a laptop or tablet</p>
+          </div>
+        )}
+        {!page && !small && (
           <button type="button" className="demo-start" ref={tryIt} onClick={press} style={{ aspectRatio: `${demo.width} / ${demo.height}` }} aria-label={`${full ? 'Go back to' : 'Try'} the ${demo.name}`}>
             <img src={`/demo-${demo.app}.webp`} alt="" width={demo.width} height={demo.height} loading="lazy" />
             <span className="btn amber"><Icon name="play" size={22} />{full ? 'Go back in' : 'Try it'}</span>

@@ -23,9 +23,11 @@ const went = []
 const asked = []
 const fetched = []
 let line
+const resigned = []
+let resignation = () => Promise.resolve()
 const parent = {
   fetch: async (url, init) => { fetched.push([String(url), init.headers]); return 'from the page' },
-  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions } },
+  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions }, resign: (key) => { resigned.push(key); return resignation() } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
 }
@@ -172,19 +174,30 @@ check('a token removed right after start does not reload, so the app shows its o
 localStorage.setItem('paddlepad.token', 'tok')
 elapsed = 4000
 localStorage.removeItem('paddlepad.token')
-check('signing out starts the app again', went, ['reload'])
+const settle = () => new Promise((done) => setTimeout(done))
+await settle()
+check('signing out asks the page to sign this person in again, then starts the app again', [resigned, went], [['umpire:1'], ['reload']])
+// A person the page cannot sign in again (paused since) is not started on a token that is refused: the page is told, and the frame stays.
+went.length = 0
+said.length = 0
+resignation = () => Promise.reject(new Error('Your access has been paused'))
+localStorage.setItem('paddlepad.token', 'tok')
+localStorage.removeItem('paddlepad.token')
+await settle()
+check('when the page cannot, the app is not started again, and the page is told', [went, said.filter(([m]) => m.failed)], [[], [[{ demo: 'umpire:1', failed: true }, 'https://x']]])
+resignation = () => Promise.resolve()
 
 // Signing out within 3 s of starting, after the visitor has tapped, starts it again too; once.
 const tapped = (hasBeenActive) => Object.defineProperty(globalThis, 'navigator', { value: { userActivation: { hasBeenActive } }, configurable: true })
-const signOut = () => { went.length = 0; localStorage.setItem('paddlepad.token', 'tok'); localStorage.removeItem('paddlepad.token'); return went.slice() }
+const signOut = async () => { went.length = 0; localStorage.setItem('paddlepad.token', 'tok'); localStorage.removeItem('paddlepad.token'); await settle(); return went.slice() }
 elapsed = 1000
 tapped(true)
-check('signing out soon after a tap starts the app again', signOut(), ['reload'])
+check('signing out soon after a tap starts the app again', await signOut(), ['reload'])
 tapped(false)
-check('a token refused by itself at once, with no tap, does not', signOut(), [])
+check('a token refused by itself at once, with no tap, does not', await signOut(), [])
 tapped(true)
 startDemo(boot)
-check('a token refused at once after that restart does not loop, tap or not', signOut(), [])
+check('a token refused at once after that restart does not loop, tap or not', await signOut(), [])
 
 // A player's phone, as the app sees it: a push service and the permission given.
 startDemo({ app: 'player', tab: 'players', tokenKey: 'paddlepad.player.token', storage: ({ token }) => ({ 'paddlepad.player.token': token }) })
