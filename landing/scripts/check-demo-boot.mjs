@@ -24,10 +24,11 @@ const asked = []
 const fetched = []
 let line
 const resigned = []
+let filmFails = false
 let resignation = () => Promise.resolve()
 const parent = {
   // The page's fetch: the sample film is ten bytes, 0 to 9, and comes whole, as Cloudflare Pages sends it even for a range.
-  fetch: async (url, init) => { fetched.push([String(url), init?.headers ?? null]); return new Response(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), { status: 200 }) },
+  fetch: async (url, init) => { fetched.push([String(url), init?.headers ?? null]); if (filmFails) throw new TypeError('Failed to fetch'); return new Response(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), { status: 200 }) },
   paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions }, resign: (key) => { resigned.push(key); return resignation() } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
@@ -81,6 +82,13 @@ check('something left out is told to the page', said.at(-1), [{ demo: 'umpire:1'
 
 // The sample film is a file beside the page: the page fetches it (this frame may not), ranges and all.
 const sent = asked.length
+filmFails = true
+const lost = new HTMLMediaElement()
+lost.src = 'https://x/demo/film.mp4'
+await new Promise((done) => setTimeout(done, 0))
+check('a film that does not come leaves the <video> its own address, so the app can say so and try again', lost.src, 'https://x/demo/film.mp4')
+filmFails = false
+fetched.length = 0
 const part = await fetch('/demo/film.mp4', { headers: { Range: 'bytes=2-5' } })
 check('a part of the film is cut from the whole film the page fetched', [part.status, part.headers.get('Content-Range'), [...new Uint8Array(await part.arrayBuffer())], fetched], [206, 'bytes 2-5/10', [2, 3, 4, 5], [['/demo/film.mp4', null]]])
 const open = await fetch('/demo/film.mp4', { headers: { Range: 'bytes=7-' } })

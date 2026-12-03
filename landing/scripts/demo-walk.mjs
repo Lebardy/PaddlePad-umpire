@@ -121,6 +121,15 @@ const watchShown = () => js(`!!document.querySelector('.watch')?.offsetParent`)
 check('the launch video is under the demo tabs no more', [await watchShown(), (await open(`${PAGE}/#players`, 600), await watchShown()), (await open(`${PAGE}/#courts`, 600), await watchShown())], [false, false, false])
 await open(`${PAGE}/#see-it`, 800)
 check('and is on See it', await watchShown())
+await js(`document.querySelector('.watch-play').click()`)
+const LV = `document.querySelector('.watch video')`
+// A script's click is no tap, so the browser may refuse to play it with sound; what it was given is what counts.
+check('it is fetched whole and can jump', await until(`${LV}.currentSrc.startsWith('blob:') && ${LV}.seekable.length > 0 && ${LV}.seekable.end(0) > 20`, 15000))
+await js(`(${LV}.muted = true, ${LV}.play())`) // muted, a browser plays it without a tap
+await until(`!${LV}.paused`, 3000)
+await js(`document.getElementById('tab-players').click()`)
+check('leaving See it stops it', await until(`${LV}.paused`, 2000))
+await open(`${PAGE}/#see-it`, 800)
 for (const [w, h] of [[390, 844], [768, 1024]]) {
   await size(w, h)
   await sleep(600)

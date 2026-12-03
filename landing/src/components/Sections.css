@@ -29,6 +29,7 @@
 .watch-play { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--lamp); color: var(--board); cursor: pointer; box-shadow: 0 0 36px rgba(255, 184, 28, .45); transition: transform .15s; }
 .watch-play svg { fill: currentColor; margin-left: 5px; }
 .watch-play:hover { transform: scale(1.06); }
+.watch-play:disabled { cursor: progress; opacity: .75; }
 .watch-line { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font: 700 20px var(--label); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .watch-line svg { color: var(--lamp); flex: none; }
 

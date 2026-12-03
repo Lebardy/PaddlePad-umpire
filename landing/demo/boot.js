@@ -147,7 +147,8 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   const swapFilm = (video, value) => {
     if (typeof value !== 'string' || new URL(value, location.href).href !== new URL(FILM, location.href).href) return false
     video.dataset.demoSrc = value
-    film().then((blob) => { if (video.dataset.demoSrc === value) ownVideoSrc.set.call(video, URL.createObjectURL(blob)) }, () => {})
+    // If it does not come, the address itself: the app's own error and Try again then work as they do.
+    film().then((blob) => { if (video.dataset.demoSrc === value) ownVideoSrc.set.call(video, URL.createObjectURL(blob)) }, () => { if (video.dataset.demoSrc === value) ownVideoSrc.set.call(video, value) })
     return true
   }
   Object.defineProperty(HTMLMediaElement.prototype, 'src', { configurable: true, get: ownVideoSrc.get, set(value) { if (!swapFilm(this, value)) ownVideoSrc.set.call(this, value) } })

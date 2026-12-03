@@ -45,6 +45,8 @@
   .tablet .screens { font-size: calc(100cqw / 44); }
   .phone .screens { font-size: calc(100cqw / 22); }
 }
+/* Their headings too: the 11 px floor below would make them three times the keys. */
+@media (max-width: 860px) { .tablet .u-third h3, .tablet .u-group h3 { font-size: .8em; } }
 /* The phone's height is its shape, never its content: screens fill it and clip. */
 .phone .screen { position: absolute; inset: 0; }
 .glyph { width: 1.6em; height: 1.6em; flex: none; }
