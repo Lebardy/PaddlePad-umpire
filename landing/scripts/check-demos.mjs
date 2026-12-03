@@ -41,9 +41,10 @@ for (const [name, [agent, can]] of Object.entries(AGENTS)) check(`${name} ${can 
 const evening = JSON.parse(readFileSync(new URL('../demo/evening/evening.json', import.meta.url), 'utf8'))
 check('the umpire demo’s people are the evening’s umpires, first names, in order', DEMOS.umpires.people, evening.umpire.people.map((p) => p.name.split(' ')[0]))
 check('the player demo’s people are the evening’s two players, first names, in order', DEMOS.players.people, evening.player.people.map((p) => p.name.split(' ')[0]))
-check('the admin demo’s people are the evening’s manager and owner, first names, in order', DEMOS.courts.people, evening.admin.people.map((p) => p.name.split(' ')[0]))
+check('the admin demo’s people are the evening’s owner and manager, first names, in order', DEMOS.courts.people, evening.admin.people.map((p) => p.name.split(' ')[0]))
 check('each demo names its role and has its icon', Object.values(DEMOS).map((d) => [d.role, d.icon]), [['Player', 'player'], ['Umpire', 'whistle'], ['Courts', 'court']])
-check('the admin demo’s two have roles and icons of their own', DEMOS.courts.people.map((_, i) => [DEMOS.courts.roles[i], DEMOS.courts.icons[i]]), [['Manager', 'court'], ['Owner', 'star']])
+check('the admin demo’s two have roles and icons of their own', DEMOS.courts.people.map((_, i) => [DEMOS.courts.roles[i], DEMOS.courts.icons[i]]), [['Owner', 'star'], ['Manager', 'court']])
+check('the admin demo opens as the owner, the manager second', DEMOS.courts.people, ['Estela', 'Rosario'])
 check('the app switch follows the tabs’ order', demoTabs(TABS), ['players', 'umpires', 'courts'])
 
 console.log(`\n${pass} passed, ${fail} failed`)

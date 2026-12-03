@@ -23,7 +23,7 @@ const logo = (size) => execFileSync('rsvg-convert', ['-w', String(size), '-h', S
 /**
  * Adds the admin part. `api(path, { method, body, as })` calls the running api with `as`'s token.
  * `keepOut`: the player demo's people, whose matches stay as they are.
- * Returns the admin demo's people: [the first facility's manager, the owner].
+ * Returns the admin demo's people: [the owner, the first facility's manager].
  */
 export async function addAdmins({ db, api, at, signAdminToken, signToken, keepOut = [] }) {
   const [place] = (await db.query('SELECT id, name FROM facilities ORDER BY created_at LIMIT 1')).rows
@@ -87,7 +87,7 @@ export async function addAdmins({ db, api, at, signAdminToken, signToken, keepOu
   await db.query(`UPDATE players p SET created_at = (SELECT min(m.started_at) FROM matches m WHERE p.id = ANY(m.team_a || m.team_b))
     - (1 + abs(hashtext(p.id::text)) % 25) * interval '1 day' WHERE EXISTS (SELECT 1 FROM matches m WHERE p.id = ANY(m.team_a || m.team_b))`)
   await db.query('UPDATE umpires u SET created_at = $1::timestamptz - (75 - 15 * n.i) * interval \'1 day\' FROM (SELECT id, row_number() OVER (ORDER BY created_at) AS i FROM umpires) n WHERE n.id = u.id', [new Date(at)])
-  return [manager, owner].map(({ id, name }) => ({ id, name }))
+  return [owner, manager].map(({ id, name }) => ({ id, name }))
 }
 
 // A session with one match, ended, `hoursAgo`: team A wins every rally, 12 s apart. Resolves to the match's id.

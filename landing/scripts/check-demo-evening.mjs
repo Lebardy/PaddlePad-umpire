@@ -55,12 +55,12 @@ check('the ball keeps moving: a still stretch of 5 s or more only before the fir
   const { admin } = JSON.parse(text)
   const hub = tables.facilities.find((f) => f.id !== place.id)
   const role = (p) => { const row = tables.admins.find((x) => x.id === p.id); return [p.name, row.role, row.facility_id === place.id, row.password_hash, row.google_sub ?? null] }
-  check('the admin demo’s two: the first place’s manager, then the owner; no real sign-in', admin.people.map(role), [['Rosario Lacuesta', 'manager', true, 'x', null], ['Estela Mangubat', 'owner', false, 'x', null]])
+  check('the admin demo’s two: the owner, then the first place’s manager; no real sign-in', admin.people.map(role), [['Estela Mangubat', 'owner', false, 'x', null], ['Rosario Lacuesta', 'manager', true, 'x', null]])
   check('a second facility with a logo and its own manager; the first has no logo', [tables.facilities.length, tables.facility_logos.map((l) => l.facility_id === hub.id), tables.admins.filter((a) => a.facility_id === hub.id).length], [2, [true], 1])
   check('no setup link waits', (tables.admin_setup_links ?? []).length, 0)
   check('an invite waits at the first place', tables.invites.filter((i) => !i.used_at && Date.parse(i.expires_at) > Date.parse(at)).length, 1)
   const voided = tables.matches.filter((m) => m.voided_by_admin)
-  check('one flagged match voided by the manager, of nobody in the player demo, after it was played', [voided.length, voided[0]?.voided_by_admin === admin.people[0].id,
+  check('one flagged match voided by the manager, of nobody in the player demo, after it was played', [voided.length, voided[0]?.voided_by_admin === admin.people[1].id,
     [...voided[0].team_a, ...voided[0].team_b].some((id) => player.people.some((p) => p.id === id)), Date.parse(voided[0].voided_at) > Date.parse(voided[0].ended_at)], [1, true, false, true])
   check('a player entered twice, under a misspelt name, never in a match together', [tables.players.filter((p) => /^Nestor Pache[ck]o$/.test(p.name)).length,
     tables.matches.some((m) => ['Nestor Pacheco', 'Nestor Pacheko'].every((n) => [...m.team_a, ...m.team_b].includes(tables.players.find((p) => p.name === n).id)))], [2, false])

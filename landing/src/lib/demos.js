@@ -21,9 +21,9 @@ export const DEMOS = {
       { icon: 'offline', text: 'Signal off, keep scoring' },
     ],
   },
-  // A facility's manager and the system owner, each with a role of their own. `role` and `icon` are what the app switch shows (Courts); `roles` and `icons` override them per person (owner, 2026-12-02).
+  // The system owner and a facility's manager, each with a role of their own. `role` and `icon` are what the app switch shows (Courts); `roles` and `icons` override them per person (owner, 2026-12-02).
   courts: {
-    app: 'admin', name: 'Admin site', role: 'Courts', roles: ['Manager', 'Owner'], icon: 'court', icons: ['court', 'star'], device: 'laptop', width: 1280, height: 800, people: ['Rosario', 'Estela'],
+    app: 'admin', name: 'Admin site', role: 'Courts', roles: ['Owner', 'Manager'], icon: 'court', icons: ['star', 'court'], device: 'laptop', width: 1280, height: 800, people: ['Estela', 'Rosario'],
     hints: [
       { icon: 'target', text: 'Check a flagged match' },
       { icon: 'court', text: 'Post an open play' },

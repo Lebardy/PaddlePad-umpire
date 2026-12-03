@@ -154,8 +154,8 @@ const reaches = async (name, ...args) => { try { await (name === 'fetch' || name
 check('fetch is refused', await reaches('fetch', 'https://example.invalid/'), 'refused')
 check('XMLHttpRequest, WebSocket, EventSource and importScripts too', [await reaches('XMLHttpRequest'), await reaches('WebSocket'), await reaches('EventSource'), await reaches('importScripts', 'x.js')], ['refused', 'refused', 'refused', 'refused'])
 
-// The admin demo: the first place's manager and the owner (admin.mjs).
-const [manager, owner] = await Promise.all(evening.admin.people.map((person) => signIn('admin', person)))
+// The admin demo: the owner and the first place's manager (admin.mjs).
+const [owner, manager] = await Promise.all(evening.admin.people.map((person) => signIn('admin', person)))
 check('the manager and the owner are signed in', [manager.me.admin.name, manager.me.admin.role, owner.me.admin.name, owner.me.admin.role], ['Rosario Lacuesta', 'manager', 'Estela Mangubat', 'owner'])
 const looked = { manager: await get(manager, '/admin/overview'), owner: await get(owner, '/admin/overview') }
 check('both have matches worth a look; the one the manager voided says so to her alone', [looked.manager.warnings.length >= 2, looked.manager.warnings.filter((w) => w.voided).map((w) => w.voided.byMe), looked.owner.warnings.filter((w) => w.voided).map((w) => w.voided.byMe)], [true, [true], [false]])
