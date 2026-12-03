@@ -27,35 +27,36 @@
 .caption b { display: block; font: 900 clamp(34px, 4.4vw, 60px)/.95 var(--display); text-transform: uppercase; text-wrap: balance; min-height: calc(var(--lines) * .95em); animation: cap .7s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes cap { from { opacity: 0; transform: translateY(.25em); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 
-/* ---------- the devices ---------- */
+/* ---------- the devices ----------
+   Scoped to .device: the demos' frames (DemoFrame) are .phone and .tablet too. */
 .device { container-type: inline-size; justify-self: center; width: 100%; background: #05070a; box-shadow: 0 30px 60px -10px rgba(0, 0, 0, .6); overflow: clip; transition: transform .7s cubic-bezier(.2, 1, .3, 1), opacity .5s; }
 .device.focus { transform: scale(1.02); }
 .device.rest { transform: scale(.96); opacity: .6; }
-.tablet { max-width: 660px; border: 10px solid #05070a; border-radius: 24px; }
-.phone { max-width: 300px; border: 9px solid #05070a; border-radius: 36px; aspect-ratio: 9 / 22; display: flex; flex-direction: column; }
+.device.tablet { max-width: 660px; border: 10px solid #05070a; border-radius: 24px; }
+.device.phone { max-width: 300px; border: 9px solid #05070a; border-radius: 36px; aspect-ratio: 9 / 22; display: flex; flex-direction: column; }
 .screens { display: grid; flex: 1; }
 .screen { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; transition: opacity .45s, visibility .45s; }
 .screen.off { opacity: 0; visibility: hidden; }
-.tablet .screens { font-size: clamp(12px, calc(100cqw / 44), 14.5px); background: var(--u-bg); }
-.phone .screens { position: relative; font-size: max(12px, calc(100cqw / 24)); background: var(--p-bg); }
+.device.tablet .screens { font-size: clamp(12px, calc(100cqw / 44), 14.5px); background: var(--u-bg); }
+.device.phone .screens { position: relative; font-size: max(12px, calc(100cqw / 24)); background: var(--p-bg); }
 /* Side by side (above), the screens' text shrinks with them. */
 @media (max-width: 860px) {
-  .tablet { border-width: 5px; border-radius: 12px; }
-  .phone { border-width: 5px; border-radius: 18px; aspect-ratio: 9 / 19.5; }
-  .tablet .screens { font-size: calc(100cqw / 44); }
-  .phone .screens { font-size: calc(100cqw / 22); }
+  .device.tablet { border-width: 5px; border-radius: 12px; }
+  .device.phone { border-width: 5px; border-radius: 18px; aspect-ratio: 9 / 19.5; }
+  .device.tablet .screens { font-size: calc(100cqw / 44); }
+  .device.phone .screens { font-size: calc(100cqw / 22); }
 }
 /* Their headings too: the 11 px floor below would make them three times the keys. */
-@media (max-width: 860px) { .tablet .u-third h3, .tablet .u-group h3 { font-size: .8em; } }
+@media (max-width: 860px) { .device.tablet .u-third h3, .device.tablet .u-group h3 { font-size: .8em; } }
 /* The phone's height is its shape, never its content: screens fill it and clip. */
-.phone .screen { position: absolute; inset: 0; }
+.device.phone .screen { position: absolute; inset: 0; }
 .glyph { width: 1.6em; height: 1.6em; flex: none; }
 .sample-tag { margin-left: auto; font: 700 .75em/1 var(--label); letter-spacing: .12em; text-transform: uppercase; padding: .3em .6em; border-radius: 3px; background: #14201b; color: #fff; }
 
 .streak { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #ffe08a; box-shadow: 0 4px 18px 4px rgba(255, 184, 28, .75), -16px 8px 18px 0 rgba(255, 184, 28, .35); opacity: 0; pointer-events: none; z-index: 3; }
 
 /* ---------- the umpire app (src/index.css, src/App.css) ---------- */
-.tablet { --u-bg: #f2f4f1; --u-ink: #14201b; --u-muted: #56645d; --u-line: #d9e0db; --u-soft: #e1f0e8; --u-sunken: #e8ece8; --u-danger: #b3261e; --u-accent: #2f5d8a; color: var(--u-ink); font: 500 1em/1.35 var(--sans); }
+.device.tablet { --u-bg: #f2f4f1; --u-ink: #14201b; --u-muted: #56645d; --u-line: #d9e0db; --u-soft: #e1f0e8; --u-sunken: #e8ece8; --u-danger: #b3261e; --u-accent: #2f5d8a; color: var(--u-ink); font: 500 1em/1.35 var(--sans); }
 .u-screen { padding-bottom: 1.1em; }
 .u-head { display: flex; align-items: center; gap: .6em; padding: .65em 1em; background: #fff; border-bottom: 1px solid var(--u-line); font: 800 1.45em/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .u-head b { font-weight: 800; color: var(--u-muted); }
@@ -131,7 +132,7 @@
 @keyframes pop { 0% { transform: scale(.4) rotate(-40deg); } 60% { transform: scale(1.6) rotate(8deg); } 100% { transform: none; } }
 
 /* ---------- the player app (player/src/index.css, App.css) ---------- */
-.phone { --p-bg: #e8e6e0; --p-surface: #fbfaf7; --p-text: #15181d; --p-muted: #5b616b; --p-border: #d6d3cb; --p-sunken: #efede7; --p-blue: #2358a6; --p-orange: #eb6834; --p-orange-ink: #b4461b; --p-good: #0ca30c; --p-good-ink: #0b6b0b; --p-bad: #b3261e; color: var(--p-text); font: 400 1em/1.4 var(--sans); }
+.device.phone { --p-bg: #e8e6e0; --p-surface: #fbfaf7; --p-text: #15181d; --p-muted: #5b616b; --p-border: #d6d3cb; --p-sunken: #efede7; --p-blue: #2358a6; --p-orange: #eb6834; --p-orange-ink: #b4461b; --p-good: #0ca30c; --p-good-ink: #0b6b0b; --p-bad: #b3261e; color: var(--p-text); font: 400 1em/1.4 var(--sans); }
 .p-screen { display: flex; flex: 1; min-height: 0; flex-direction: column; background: var(--p-surface); }
 .p-scroll { flex: 1; min-height: 0; overflow: hidden; }
 .p-band { display: flex; align-items: center; justify-content: space-between; gap: .6em; margin: 0; padding: .6em .9em; background: var(--board); color: var(--ink); font: 700 1.05em/1.2 var(--label); text-transform: uppercase; letter-spacing: .06em; }
