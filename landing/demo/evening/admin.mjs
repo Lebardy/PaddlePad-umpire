@@ -13,6 +13,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { sessionName } from '../../../server/src/session-name.js'
 
 const DAY = 24 * 60 * 60_000
 const dataUrl = (png) => `data:image/png;base64,${png.toString('base64')}`
@@ -58,6 +59,13 @@ export async function addAdmins({ db, api, at, signAdminToken, signToken, keepOu
   const wrong = await flagged({ api, db, at, as: umpire, hoursAgo: 22, four: [twice.id, ...ids.slice(4, 7)], rallies: 11 })
   await api('/admin/overview/void', { method: 'POST', as: manager, body: { matchId: wrong, reason: 'Scored with the wrong players' } })
 
+  // A session opened the afternoon before and never ended, with no match in it: the manager can close it.
+  const left = randomUUID()
+  const leftAt = new Date(at - 27 * 60 * 60_000)
+  await api('/sessions', { method: 'POST', as: umpire, body: { id: left, startsAt: new Date(at).toISOString() } })
+  await api(`/sessions/${left}/players`, { method: 'PUT', as: umpire, body: { playerIds: ids.slice(8, 12) } })
+  await db.query('UPDATE sessions SET created_at = $2, starts_at = $2, name = $3 WHERE id = $1', [left, leftAt, sessionName({ startsAt: leftAt })])
+
   // What they did happened over the past weeks, not all just now: each entry, and the rows it made, at its own time.
   const WHEN = { 'facility.created': 60 * DAY, 'facility.logo_changed': 59 * DAY, 'admin.added': [58 * DAY, 40 * DAY], 'invite.created': 3 * DAY, 'match.voided': 20 * 60 * 60_000 }
   const { rows: done } = await db.query('SELECT id, action FROM admin_activity ORDER BY id')
@@ -75,6 +83,10 @@ export async function addAdmins({ db, api, at, signAdminToken, signToken, keepOu
   for (const [i, m] of managers.entries()) await db.query('UPDATE admins SET created_at = $2 WHERE id = $1', [m.id, was(WHEN['admin.added'][i])])
   await db.query("UPDATE invites SET created_at = $1, expires_at = $1::timestamptz + interval '7 days' WHERE note = 'the new Sunday umpire'", [was(WHEN['invite.created'])])
   await db.query('UPDATE matches SET voided_at = $2 WHERE id = $1', [wrong, was(WHEN['match.voided'])])
+  // Everyone joined before their first match: players a day to a few weeks, umpires a month or two.
+  await db.query(`UPDATE players p SET created_at = (SELECT min(m.started_at) FROM matches m WHERE p.id = ANY(m.team_a || m.team_b))
+    - (1 + abs(hashtext(p.id::text)) % 25) * interval '1 day' WHERE EXISTS (SELECT 1 FROM matches m WHERE p.id = ANY(m.team_a || m.team_b))`)
+  await db.query('UPDATE umpires u SET created_at = $1::timestamptz - (75 - 15 * n.i) * interval \'1 day\' FROM (SELECT id, row_number() OVER (ORDER BY created_at) AS i FROM umpires) n WHERE n.id = u.id', [new Date(at)])
   return [manager, owner].map(({ id, name }) => ({ id, name }))
 }
 
@@ -91,7 +103,9 @@ async function flagged({ api, db, at, as, hoursAgo, four, rallies, endedEarly = 
   const end = startedAt + (rallies + 1) * 12_000
   await api(`/matches/${id}/log`, { method: 'PUT', as, body: { deviceId: 'demo-evening', events, ...(endedEarly && { endedEarly: true, endedEarlyAt: new Date(end).toISOString() }) } })
   await api(`/sessions/${sessionId}/end`, { method: 'POST', as, body: { ended: true } })
-  await db.query("UPDATE sessions SET created_at = $2, ended_at = $2::timestamptz + interval '40 minutes' WHERE id = $1", [sessionId, new Date(startedAt - 5 * 60_000)])
+  // The api puts a start more than a day back at now; the session starts when its match was opened for.
+  const opened = new Date(startedAt - 5 * 60_000)
+  await db.query("UPDATE sessions SET created_at = $2, starts_at = $2, name = $3, ended_at = $2::timestamptz + interval '40 minutes' WHERE id = $1", [sessionId, opened, sessionName({ startsAt: opened })])
   return id
 }
 

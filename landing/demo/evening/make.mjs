@@ -59,8 +59,8 @@ const { rows: [play] } = await db.query(
   `INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, 3, 24, true, '{1,2,3}') RETURNING id`,
   [place.id, new Date(AT - 40 * MIN), new Date(AT + 140 * MIN)])
 await db.query('INSERT INTO open_play_courts (open_play_id, court, umpire_id) VALUES ($1, 2, $2)', [play.id, me.id])
-// More to join: tonight 8:30 to 10, Sunday 7 to 10 AM, Wednesday 6 to 9 PM (minutes from now, minutes long).
-for (const [from, long, courts] of [[110, 90, 2], [12 * 60 + 20, 180, 4], [4 * 24 * 60 - 40, 180, 3]]) {
+// More to join: tonight 8:30 to 10, Sunday 10 AM to 1 PM (the admin form starts tomorrow at 6 to 9 AM), Wednesday 6 to 9 PM (minutes from now, minutes long).
+for (const [from, long, courts] of [[110, 90, 2], [15 * 60 + 20, 180, 4], [4 * 24 * 60 - 40, 180, 3]]) {
   await db.query('INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, $4, $5, false, $6)',
     [place.id, new Date(AT + from * MIN), new Date(AT + (from + long) * MIN), courts, courts * 8, Array.from({ length: courts }, (_, i) => i + 1)])
 }

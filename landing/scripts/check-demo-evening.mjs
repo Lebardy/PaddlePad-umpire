@@ -67,6 +67,25 @@ check('the ball keeps moving: a still stretch of 5 s or more only before the fir
   const done = [...tables.admin_activity].sort((x, y) => Number(x.id) - Number(y.id)).map((a) => Date.parse(a.created_at))
   check('what the admins did happened before the evening, in the order it was done', done.every((t, i) => t < Date.parse(at) && (i === 0 || t > done[i - 1])))
 }
+// What the admin demo's manager and owner find in the evening's sessions, people and open plays.
+{
+  const { sessionName } = await import('../../server/src/session-name.js')
+  const { leftOpenReason } = await import('../../server/src/overview-rules.js')
+  const now = Date.parse(at)
+  const sessions = tables.sessions
+  check('every session is named for its own start, and none ends before it starts', sessions.filter((s) => s.name !== sessionName({ startsAt: s.starts_at, court: s.court }) || (s.ended_at && Date.parse(s.starts_at) > Date.parse(s.ended_at))).map((s) => s.name), [])
+  const open = sessions.filter((s) => !s.ended_at && !s.voided_at)
+  const lastActive = (s) => Math.max(Date.parse(s.created_at), ...tables.matches.filter((m) => m.session_id === s.id && !m.voided_at).flatMap((m) => [Date.parse(m.started_at), m.ended_at ? Date.parse(m.ended_at) : 0]))
+  const left = open.filter((s) => leftOpenReason({ openedAt: s.created_at, lastActivityAt: lastActive(s) }, now))
+  check('one session at the first place was opened on an earlier day and never ended, so the manager can close it', [left.length, left[0]?.facility_id === place.id, Date.parse(left[0]?.created_at) < now - 24 * 60 * 60_000], [1, true, true])
+  const first = (ids, rows, when) => Math.min(...rows.filter((r) => ids(r)).map(when))
+  check('every player joined before their first match', tables.players.filter((x) => !(Date.parse(x.created_at) < first((m) => [...m.team_a, ...m.team_b].includes(x.id), tables.matches, (m) => Date.parse(m.started_at)))).map((x) => x.name), [])
+  check('every umpire joined before their first session', tables.umpires.filter((u) => !(Date.parse(u.created_at) < first((s) => s.created_by === u.id, sessions, (s) => Date.parse(s.created_at)))).map((u) => u.name), [])
+  // The admin form's day is tomorrow in Manila, 6 to 9 AM, on every court.
+  const day = new Date(now + 8 * 60 * 60_000 + 24 * 60 * 60_000).toISOString().slice(0, 10)
+  const [from, to] = [Date.parse(`${day}T06:00:00+08:00`), Date.parse(`${day}T09:00:00+08:00`)]
+  check('no open play at the first place runs into tomorrow 6 to 9 AM, where the admin form starts', tables.open_plays.filter((o) => o.facility_id === place.id && Date.parse(o.starts_at) < to && from < Date.parse(o.ends_at)).length, 0)
+}
 check('three of its rallies are starred', [filmed.highlights.length, filmed.highlights.every((id) => tables.match_events.some((e) => e.id === id && e.match_id === filmed.id && e.type === 'rally'))], [3, true])
 
 // Rows go into a database and come back as they were, identity columns too.
