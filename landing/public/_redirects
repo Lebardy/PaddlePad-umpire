@@ -1,0 +1,2 @@
+# Cloudflare Pages: any address that is not a file opens the page, whose forwarding script decides where it goes.
+/*  /index.html  200

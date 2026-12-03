@@ -8,6 +8,7 @@ import { setClock } from './clock.js'
 
 // The api's address in the demo builds (build.mjs): nothing answers there.
 const API = 'https://api.demo.invalid'
+const FILM = '/demo/film.mp4'
 
 class MemoryStorage {
   #items = new Map()
@@ -133,8 +134,29 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     return true
   }
   Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: ownSrc.get, set(value) { if (!swap(this, value)) ownSrc.set.call(this, value) } })
+
+  // The sample film: some hosts answer a request for part of a file with all of it (Cloudflare Pages), and then
+  // a <video> cannot jump to a moment. So the page fetches the whole film once, a <video> plays it from memory,
+  // and a fetch for part of it is cut from that copy.
+  let whole = null
+  const film = () => (whole ??= window.parent.fetch(FILM).then((answer) => {
+    if (!answer.ok) throw new TypeError('Failed to fetch')
+    return answer.blob()
+  }).catch((error) => { whole = null; throw error }))
+  const ownVideoSrc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')
+  const swapFilm = (video, value) => {
+    if (typeof value !== 'string' || new URL(value, location.href).href !== new URL(FILM, location.href).href) return false
+    video.dataset.demoSrc = value
+    film().then((blob) => { if (video.dataset.demoSrc === value) ownVideoSrc.set.call(video, URL.createObjectURL(blob)) }, () => {})
+    return true
+  }
+  Object.defineProperty(HTMLMediaElement.prototype, 'src', { configurable: true, get: ownVideoSrc.get, set(value) { if (!swapFilm(this, value)) ownVideoSrc.set.call(this, value) } })
+
   Element.prototype.setAttribute = function setAttribute(name, value) {
-    if (this instanceof HTMLImageElement && String(name).toLowerCase() === 'src' && swap(this, String(value))) return
+    if (String(name).toLowerCase() === 'src') {
+      if (this instanceof HTMLImageElement && swap(this, String(value))) return
+      if (this instanceof HTMLMediaElement && swapFilm(this, String(value))) return
+    }
     ownSet.call(this, name, value)
   }
 
@@ -171,8 +193,17 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     stopped()
     if (!signal) throw new TypeError('Failed to fetch')
     const url = new URL(String(input), location.href)
-    // The sample film is a file beside the page (bucket.js): the page fetches it, as this frame may not.
-    if (url.origin === location.origin && url.pathname === '/demo/film.mp4') return window.parent.fetch(url, { method, headers, signal: abort })
+    // The sample film is a file beside the page (bucket.js): the page fetches it, as this frame may not; a range is cut here.
+    if (url.origin === location.origin && url.pathname === FILM) {
+      const blob = await film()
+      stopped()
+      const range = /^bytes=(\d+)-(\d*)$/.exec(new Headers(headers).get('Range') ?? '')
+      if (!range) return new Response(blob, { status: 200, headers: { 'Content-Type': 'video/mp4' } })
+      const from = Number(range[1])
+      const to = Math.min(range[2] ? Number(range[2]) : blob.size - 1, blob.size - 1)
+      if (from > to) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${blob.size}` } })
+      return new Response(blob.slice(from, to + 1), { status: 206, headers: { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${from}-${to}/${blob.size}` } })
+    }
     const id = ++asked
     const reply = await new Promise((done, stop) => {
       waiting.set(id, done)

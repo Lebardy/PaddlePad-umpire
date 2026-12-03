@@ -16,7 +16,8 @@
 .ctrl button:active { background: var(--rule); }
 
 .scene { position: relative; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr); align-items: center; gap: clamp(20px, 3vw, 36px) clamp(24px, 5vw, 64px); padding: clamp(18px, 3vw, 36px); }
-@media (max-width: 860px) { .scene { grid-template-columns: minmax(0, 1fr); } }
+/* Phones and portrait tablets keep both devices side by side, shrunk to fit, so the story is one screen. */
+@media (max-width: 860px) { .scene { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 10px; padding: 12px; } }
 
 .caption { --lines: 1; grid-column: 1 / -1; margin: 0; }
 /* Room for the longest line, so the devices never jump when the step changes. */
@@ -36,10 +37,14 @@
 .screen { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; transition: opacity .45s, visibility .45s; }
 .screen.off { opacity: 0; visibility: hidden; }
 .tablet .screens { font-size: clamp(12px, calc(100cqw / 44), 14.5px); background: var(--u-bg); }
-/* Narrow phones keep the text size, so the same screen needs more height. */
-@media (max-width: 370px) { .phone { aspect-ratio: 9 / 24; } }
-@media (max-width: 340px) { .phone { aspect-ratio: 9 / 28; } }
 .phone .screens { position: relative; font-size: max(12px, calc(100cqw / 24)); background: var(--p-bg); }
+/* Side by side (above), the screens' text shrinks with them. */
+@media (max-width: 860px) {
+  .tablet { border-width: 5px; border-radius: 12px; }
+  .phone { border-width: 5px; border-radius: 18px; aspect-ratio: 9 / 19.5; }
+  .tablet .screens { font-size: calc(100cqw / 44); }
+  .phone .screens { font-size: calc(100cqw / 22); }
+}
 /* The phone's height is its shape, never its content: screens fill it and clip. */
 .phone .screen { position: absolute; inset: 0; }
 .glyph { width: 1.6em; height: 1.6em; flex: none; }

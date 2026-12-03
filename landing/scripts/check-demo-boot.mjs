@@ -26,7 +26,8 @@ let line
 const resigned = []
 let resignation = () => Promise.resolve()
 const parent = {
-  fetch: async (url, init) => { fetched.push([String(url), init.headers]); return 'from the page' },
+  // The page's fetch: the sample film is ten bytes, 0 to 9, and comes whole, as Cloudflare Pages sends it even for a range.
+  fetch: async (url, init) => { fetched.push([String(url), init?.headers ?? null]); return new Response(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), { status: 200 }) },
   paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions }, resign: (key) => { resigned.push(key); return resignation() } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
@@ -48,7 +49,10 @@ Object.assign(globalThis, {
 class Element { setAttribute(name, value) { (this.attributes ??= {})[name] = String(value) } }
 class HTMLImageElement extends Element { dataset = {} }
 Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return this.shown ?? '' }, set(value) { this.shown = String(value) } })
-Object.assign(globalThis, { Element, HTMLImageElement })
+// And of a <video>.
+class HTMLMediaElement extends Element { dataset = {} }
+Object.defineProperty(HTMLMediaElement.prototype, 'src', { configurable: true, get() { return this.shown ?? '' }, set(value) { this.shown = String(value) } })
+Object.assign(globalThis, { Element, HTMLImageElement, HTMLMediaElement })
 let elapsed = 0
 Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
 Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => 'a camera' }, configurable: true })
@@ -77,7 +81,21 @@ check('something left out is told to the page', said.at(-1), [{ demo: 'umpire:1'
 
 // The sample film is a file beside the page: the page fetches it (this frame may not), ranges and all.
 const sent = asked.length
-check('the film is fetched by the page', [await fetch('/demo/film.mp4', { headers: { Range: 'bytes=0-9' } }), fetched], ['from the page', [['https://x/demo/film.mp4', { Range: 'bytes=0-9' }]]])
+const part = await fetch('/demo/film.mp4', { headers: { Range: 'bytes=2-5' } })
+check('a part of the film is cut from the whole film the page fetched', [part.status, part.headers.get('Content-Range'), [...new Uint8Array(await part.arrayBuffer())], fetched], [206, 'bytes 2-5/10', [2, 3, 4, 5], [['/demo/film.mp4', null]]])
+const open = await fetch('/demo/film.mp4', { headers: { Range: 'bytes=7-' } })
+const all = await fetch('/demo/film.mp4')
+const beyond = await fetch('/demo/film.mp4', { headers: { Range: 'bytes=20-' } })
+check('an open range, the whole film and a range past its end, from the same copy', [open.status, open.headers.get('Content-Range'), all.status, (await all.arrayBuffer()).byteLength, beyond.status, fetched.length], [206, 'bytes 7-9/10', 200, 10, 416, 1])
+const v = new HTMLMediaElement()
+const w = new HTMLMediaElement()
+v.src = 'https://x/demo/film.mp4'
+w.setAttribute('src', '/demo/film.mp4')
+await new Promise((done) => setTimeout(done, 0))
+check('a <video> of the film plays it from memory, and says what it was given', [v.src.startsWith('blob:'), w.src.startsWith('blob:'), v.dataset.demoSrc, w.dataset.demoSrc, fetched.length], [true, true, 'https://x/demo/film.mp4', '/demo/film.mp4', 1])
+const other = new HTMLMediaElement()
+other.src = 'https://elsewhere.invalid/clip.mp4'
+check('any other <video> is left alone', other.src, 'https://elsewhere.invalid/clip.mp4')
 await fetch('https://elsewhere.invalid/demo/film.mp4')
 check('but one somewhere else goes to the server, as any address does', [fetched.length, asked.length], [1, sent + 1])
 said.length = 0

@@ -20,6 +20,8 @@
 
 /* ---------- watch ---------- */
 .watch { padding-block: clamp(40px, 7vw, 88px) 0; }
+/* Only on See it (TopBoard puts the open tab on <html>). */
+[data-tab]:not([data-tab='see-it']) .watch { display: none; }
 .watch-title { margin: 0 0 clamp(24px, 4vw, 44px); font: 900 clamp(44px, 6vw, 88px)/.9 var(--display); text-transform: uppercase; }
 /* Fixed 16:9 so the page does not jump when the video loads. */
 .watch-frame { position: relative; aspect-ratio: 16 / 9; width: 100%; background: var(--raised); border: 2px solid var(--rule); border-radius: 8px; overflow: hidden; }
