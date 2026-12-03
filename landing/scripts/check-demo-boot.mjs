@@ -23,9 +23,11 @@ const went = []
 const asked = []
 const fetched = []
 let line
+const resigned = []
+let resignation = () => Promise.resolve()
 const parent = {
   fetch: async (url, init) => { fetched.push([String(url), init.headers]); return 'from the page' },
-  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions } },
+  paddlepadDemos: { clock: { at: AT, began: RealDate.now() - 60_000 }, get sessions() { return sessions }, resign: (key) => { resigned.push(key); return resignation() } },
   postMessage: (message, origin, ports) => { said.push([message, origin]); if (ports) line = ports[0] },
   location: { replace: (to) => went.push(`parent ${to}`) },
 }
@@ -42,6 +44,11 @@ Object.assign(globalThis, {
   addEventListener: (type, fn) => heard.push([type, fn]), dispatchEvent: (event) => { heard.filter(([t]) => t === event.type).forEach(([, fn]) => fn(event)); return true },
   MutationObserver: class { observe() {} disconnect() {} }, document,
 })
+// Just enough of an <img>: its src, and attributes.
+class Element { setAttribute(name, value) { (this.attributes ??= {})[name] = String(value) } }
+class HTMLImageElement extends Element { dataset = {} }
+Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return this.shown ?? '' }, set(value) { this.shown = String(value) } })
+Object.assign(globalThis, { Element, HTMLImageElement })
 let elapsed = 0
 Object.defineProperty(globalThis, 'performance', { value: { now: () => elapsed }, configurable: true, writable: true })
 Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => 'a camera' }, configurable: true })
@@ -51,6 +58,7 @@ startDemo(boot)
 line.onmessage = ({ data }) => {
   asked.push(data)
   if (data.url === '/slow') return
+  if (data.url.startsWith('/logos/')) return line.postMessage({ id: data.id, status: data.url.includes('none') ? 404 : 200, body: data.url.includes('none') ? { error: 'Not found' } : new Uint8Array([137, 80, 78, 71]), type: 'image/png' })
   line.postMessage({ id: data.id, ...(data.url === '/left-out' ? { status: 400, body: { error: 'Not in this demo.' }, notInDemo: true } : data.url === '/gone' ? { status: 204, body: null } : { status: 200, body: { hi: 1 } }) })
 }
 
@@ -74,6 +82,25 @@ await fetch('https://elsewhere.invalid/demo/film.mp4')
 check('but one somewhere else goes to the server, as any address does', [fetched.length, asked.length], [1, sent + 1])
 said.length = 0
 check('the camera is refused, as a refused camera is', await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'a camera', (error) => error.name), 'NotAllowedError')
+{
+  const logo = 'https://api.demo.invalid/logos/f1?v=7'
+  const a = new HTMLImageElement()
+  const b = new HTMLImageElement()
+  const before = asked.length
+  a.src = logo
+  b.setAttribute('src', logo)
+  await new Promise((r) => setTimeout(r, 10))
+  check('a logo at the api\u2019s address is asked of the page\u2019s server once, and shown from what it sends', [asked.slice(before).map((x) => [x.method, x.url]), a.src.startsWith('blob:'), b.src === a.src],
+    [[['GET', '/logos/f1?v=7']], true, true])
+  const c = new HTMLImageElement()
+  c.src = '/demo/umpire/favicon.svg'
+  c.setAttribute('src', '/demo/umpire/x.png')
+  check('any other picture is left as it is', [c.src, c.attributes.src], ['/demo/umpire/favicon.svg', '/demo/umpire/x.png'])
+  const d = new HTMLImageElement()
+  d.src = 'https://api.demo.invalid/logos/none'
+  await new Promise((r) => setTimeout(r, 10))
+  check('a logo that is not there shows nothing, not the api\u2019s address', d.src, '')
+}
 check('and the page is told it is not in this demo', said, [[{ demo: 'umpire:1', notInDemo: true }, 'https://x']])
 
 // Its own history: the page's is never touched.
@@ -147,19 +174,30 @@ check('a token removed right after start does not reload, so the app shows its o
 localStorage.setItem('paddlepad.token', 'tok')
 elapsed = 4000
 localStorage.removeItem('paddlepad.token')
-check('signing out starts the app again', went, ['reload'])
+const settle = () => new Promise((done) => setTimeout(done))
+await settle()
+check('signing out asks the page to sign this person in again, then starts the app again', [resigned, went], [['umpire:1'], ['reload']])
+// A person the page cannot sign in again (paused since) is not started on a token that is refused: the page is told, and the frame stays.
+went.length = 0
+said.length = 0
+resignation = () => Promise.reject(new Error('Your access has been paused'))
+localStorage.setItem('paddlepad.token', 'tok')
+localStorage.removeItem('paddlepad.token')
+await settle()
+check('when the page cannot, the app is not started again, and the page is told', [went, said.filter(([m]) => m.failed)], [[], [[{ demo: 'umpire:1', failed: true }, 'https://x']]])
+resignation = () => Promise.resolve()
 
 // Signing out within 3 s of starting, after the visitor has tapped, starts it again too; once.
 const tapped = (hasBeenActive) => Object.defineProperty(globalThis, 'navigator', { value: { userActivation: { hasBeenActive } }, configurable: true })
-const signOut = () => { went.length = 0; localStorage.setItem('paddlepad.token', 'tok'); localStorage.removeItem('paddlepad.token'); return went.slice() }
+const signOut = async () => { went.length = 0; localStorage.setItem('paddlepad.token', 'tok'); localStorage.removeItem('paddlepad.token'); await settle(); return went.slice() }
 elapsed = 1000
 tapped(true)
-check('signing out soon after a tap starts the app again', signOut(), ['reload'])
+check('signing out soon after a tap starts the app again', await signOut(), ['reload'])
 tapped(false)
-check('a token refused by itself at once, with no tap, does not', signOut(), [])
+check('a token refused by itself at once, with no tap, does not', await signOut(), [])
 tapped(true)
 startDemo(boot)
-check('a token refused at once after that restart does not loop, tap or not', signOut(), [])
+check('a token refused at once after that restart does not loop, tap or not', await signOut(), [])
 
 // A player's phone, as the app sees it: a push service and the permission given.
 startDemo({ app: 'player', tab: 'players', tokenKey: 'paddlepad.player.token', storage: ({ token }) => ({ 'paddlepad.player.token': token }) })

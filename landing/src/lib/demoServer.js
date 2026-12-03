@@ -47,6 +47,8 @@ async function begin(own) {
   const worker = new Worker(`/demo/server/${about.worker}`, { type: 'module' })
   const clock = { at: Date.parse(about.at), began }
   const demos = { clock, sessions: {} }
+  // The person's token was refused or they signed out: a new sign-in, or the reason there is none (paused since).
+  demos.resign = (key) => { delete demos.sessions[key]; const [app, who] = key.split(':'); return signIn(app, who) }
   const signing = new Map()
   const jobs = new Map()
   let asked = 0
@@ -103,6 +105,14 @@ async function begin(own) {
     end(error)
     throw error
   }
+  async function signIn(app, who) {
+    const key = `${app}:${who}`
+    if (demos.sessions[key]) return
+    if (over) throw over
+    const id = ++asked
+    const session = await new Promise((done, stop) => { signing.set(id, { done, stop }); worker.postMessage({ signIn: { id, app, who } }) })
+    demos.sessions[key] = session
+  }
   stopped.signal.addEventListener('abort', () => end())
   window.paddlepadDemos = demos
   addEventListener('message', onHello)
@@ -114,14 +124,7 @@ async function begin(own) {
       const id = ++asked
       return new Promise((done, stop) => { jobs.set(id, { done, stop }); worker.postMessage({ tonight: id }) })
     },
-    async signIn(app, who) {
-      const key = `${app}:${who}`
-      if (demos.sessions[key]) return
-      if (over) throw over
-      const id = ++asked
-      const session = await new Promise((done, stop) => { signing.set(id, { done, stop }); worker.postMessage({ signIn: { id, app, who } }) })
-      demos.sessions[key] = session
-    },
+    signIn,
   }
 }
 

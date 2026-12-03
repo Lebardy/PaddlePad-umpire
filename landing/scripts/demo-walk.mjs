@@ -452,7 +452,7 @@ await size(1280, 900)
 await open(`${PAGE}/`, 800)
 await open(`${PAGE}/#umpires`, 2000)
 check('on the page again', await start())
-const reachable = await js(`[...document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button')].every((b) => b.tabIndex >= 0 && b.textContent.trim()) && document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button').length === 6`)
+const reachable = await js(`[...document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button')].every((b) => b.tabIndex >= 0 && b.textContent.trim()) && document.querySelectorAll('.demo[data-demo=umpires] .demo-bar button').length === 7`)
 check('every control has a name and can be reached', reachable)
 
 console.log('Player')
@@ -470,7 +470,7 @@ await open(`${PAGE}/#players`, 1500)
 await js(`${P}.querySelector('.demo-start').click()`)
 check('the player app opens, signed in as Marisol, on Home', await drawnAs(MARISOL))
 check('beside the tablet’s demo, a phone, on the page', await js(`[${P}.querySelector('.demo-device').classList.contains('phone'), !!${P}.querySelector('dialog:modal')]`), [true, false])
-check('the bar: Sample, both apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Reset', 'Player Marisol', 'Player Teodoro', 'Tonight’s job'])
+check('the bar: Sample, the three apps, Reset, both players, Tonight’s job', await js(`[...${P}.querySelectorAll('.demo-bar button, .demo-bar .sample-chip')].map((b) => b.textContent.trim())`), ['Sample', 'Player', 'Umpire', 'Courts', 'Reset', 'Player Marisol', 'Player Teodoro', 'Tonight’s job'])
 check('her live match is being scored', await js(`${PD}.getElementById('root').innerText.includes('1 match being scored now')`))
 const length2 = await js('history.length')
 await js(`${PD}.querySelector('a[href="/matches"]').click()`)
@@ -545,7 +545,7 @@ for (const width of [320, 390]) {
   await js('history.back()')
   await until(`!document.querySelector('dialog:modal')`, 3000)
   await sleep(500)
-  check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 6 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
+  check(`${width} px: Back leaves the bar on the page, in icons, nothing scrolls sideways`, await js(`(() => { const b = ${P}.querySelector('.demo-bar'); return document.documentElement.scrollWidth <= innerWidth && b.scrollWidth <= b.clientWidth && b.querySelectorAll('button').length === 7 && [...b.querySelectorAll('button')].every((x) => x.offsetWidth >= 44 && x.offsetHeight >= 44) })()`))
 }
 
 // A fresh evening, Marisol's frame only: an alert for Teodoro, whose frame was never opened, opens his app on the place.
@@ -619,10 +619,116 @@ await until(`!!${D}.querySelector('.export-btn')`)
 await inside('.export-btn', 'Camera')
 check('the camera says it is not in this demo, on the screen and on the page', [await until(`${D}.getElementById('root').innerText.includes('NOT IN THIS DEMO')`), await until(`document.querySelector('.demo[data-demo=umpires] .demo-toast')?.textContent === 'Not in this demo'`)], [true, true])
 
+// The admin demo on a laptop: the system owner, then the first place's manager.
+const A = `document.querySelector('.demo[data-demo=courts]')`
+const AF = `${A}.querySelector('.demo-screen iframe:not([hidden])')`
+const AD = `${AF}.contentDocument`
+const shows = (text) => `(${AD}?.getElementById('root')?.innerText ?? '').includes(${JSON.stringify(text)})`
+const nav = (label) => js(`(() => { const a = [...${AD}.querySelectorAll('nav a')].find((a) => a.textContent.trim().toUpperCase() === ${JSON.stringify(label.toUpperCase())}); a?.click(); return !!a })()`)
+const titled = (text) => `[...${AD}.querySelectorAll('main h1')].some((h) => h.textContent.trim() === ${JSON.stringify(text)})`
+console.log('Courts')
+await size(1440, 1000)
+await open(`${PAGE}/`, 800)
+await open(`${PAGE}/#courts`, 1500)
+await js(`${A}.querySelector('.demo-start').click()`)
+check('the admin demo opens as the owner, the manager second', [await js(`[...${A}.querySelectorAll('.demo-people button')].map((b) => b.textContent.trim())`)], [['Owner Estela', 'Manager Rosario']])
+check('the admin demo opens on the owner’s overview, on every facility, with what is worth a look', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Estela Mangubat')} && ${shows('WORTH A LOOK')}`, 20000))
+const facilitiesOpened = await nav('Facilities')
+check('the logo shows on the Bayawak Paddle Hub row, sent through the page', [facilitiesOpened, await until(`${titled('Facilities')} && [...${AD}.querySelectorAll('tr, .card')].some((r) => r.textContent.includes('Bayawak Paddle Hub') && [...r.querySelectorAll('img')].some((i) => i.src.startsWith('blob:') && i.naturalWidth > 0))`)], [true, true])
+for (const [page, title] of [['Managers', 'Managers'], ['Activity', 'Activity'], ['Overview', 'Overview']]) {
+  const clicked = await nav(page)
+  check(`the owner’s ${page} page opens`, [clicked, await until(`${titled(title)} && !${shows('There’s no page here')} && ${AD}.querySelector('main')?.innerText.length > 40`)], [true, true])
+}
+await nav('Managers')
+await until(titled('Managers'))
+const signOut = `${AD}.querySelector('button[aria-label="Sign out"]')`
+check('the Sign out button is there on another page', await js(`!!${signOut}`))
+await js(`${signOut}?.click()`)
+check('signing out starts the owner’s site again, signed in, on its first page', await until(`!${titled('Managers')} && ${shows('Estela Mangubat')} && ${shows('WORTH A LOOK')}`, 15000))
+
+await js(`[...${A}.querySelectorAll('.demo-people button')][1].click()`)
+check('the manager is the second person, on her overview with what needs her', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Rosario Lacuesta')} && ${shows('NEEDS YOU')}`, 20000))
+const fine = `${AD}.querySelectorAll('button[aria-label="Looks fine"]').length`
+const flagged = await js(fine)
+await js(`${AD}.querySelector('button[aria-label="Looks fine"]').click()`)
+check('she marks a flagged match as fine, and it leaves her list', [flagged >= 2, await until(`${fine} === ${flagged - 1}`)], [true, true])
+for (const [page, title] of [['Open play', 'Open play'], ['Players', 'Players'], ['Umpires', 'Umpires'], ['Facility', 'Sampaguita Pickle Courts'], ['Activity', 'Activity']]) {
+  const clicked = await nav(page)
+  check(`her ${page} page opens`, [clicked, await until(`${titled(title)} && !${shows('There’s no page here')} && !${AD}.querySelector('.skeleton, [aria-busy="true"]') && ${AD}.querySelector('main')?.innerText.length > 40`)], [true, true])
+}
+await js(`${AD}.querySelector('a[href="/account"]')?.click()`)
+await until(shows('YOUR NAME'))
+await js(`(() => { const f = ${AD}.querySelector('form'); const i = f.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Rosario L.'); i.dispatchEvent(new Event('input', { bubbles: true })); f.requestSubmit() })()`)
+check('changing her own name is not in this demo, as the page says', await until(`${A}.querySelector('.demo-toast')?.textContent === 'Not in this demo'`))
+
+// A person paused and then resumed comes back without Reset: a manager (by the owner), and an umpire (by the manager).
+const who = JSON.parse(await js(`fetch('/demo/evening.json').then((r) => r.text())`)).people
+const person = (i) => `[...${A}.querySelectorAll('.demo-people button')][${i}].click()`
+const asAdmin = (path, body = {}) => js(`(async () => { const w = ${AD}.defaultView; const r = await w.fetch(${JSON.stringify(path)}, { method: 'POST', headers: { Authorization: 'Bearer ' + w.localStorage.getItem('paddlepad.admin.token'), 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(body)}) }); return r.status })()`)
+const isShown = (name, extra = 'true') => until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows(name)} && ${extra}`, 20000)
+const alertText = `(${A}.querySelector('.demo-note[role=alert]')?.innerText ?? '')`
+await js(person(0))
+check('the owner is back, to pause the manager', await isShown('Estela Mangubat'))
+check('the owner pauses the manager', await asAdmin(`/admin/admins/${who.admin[1].id}/switch-off`), 200)
+await js(person(1))
+await isShown('Rosario Lacuesta')
+await nav('Players')
+check('her frame is refused on its next step; the page says it could not start, with Try again', await until(`${alertText}.includes('Could not start') && ${alertText}.toLowerCase().includes('try again')`, 15000))
+await js(`${A}.querySelector('.demo-note .btn.amber').click()`)
+await sleep(2000)
+check('Try again while she is still paused says so again', await js(`${alertText}.includes('Could not start')`))
+await js(person(0))
+check('the owner resumes her', [await isShown('Estela Mangubat'), await asAdmin(`/admin/admins/${who.admin[1].id}/switch-on`)], [true, 200])
+await js(person(1))
+check('she is back, on her overview, without Reset', await isShown('Rosario Lacuesta', shows('NEEDS YOU')))
+check('and no note is left over her screen', await js(`!${A}.querySelector('.demo-note[role=alert]')`))
+
+const U = `document.querySelector('.demo[data-demo=umpires]')`
+await js(`${A}.querySelector('.demo-apps button:nth-child(2)')?.click()`)
+check('the app switch opens the umpire demo as Benigno', await until(`!!${U}.querySelector('.demo-screen.is-ready')`, 20000))
+await js(`document.querySelector('.demo[data-demo=umpires] .demo-apps button:nth-child(3)')?.click()`)
+check('and back to Courts, as Rosario', await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Rosario Lacuesta')}`, 20000))
+check('Rosario pauses the umpire Benigno', await asAdmin(`/admin/umpires/${who.umpire[0].id}/pause`, { reason: 'Away this week' }), 200)
+await js(`${A}.querySelector('.demo-apps button:nth-child(2)')?.click()`)
+await until(`!!${U}.querySelector('.demo-screen.is-ready')`, 20000)
+await js(`(() => { const d = ${U}.querySelector('.demo-screen iframe:not([hidden])').contentDocument; (d.querySelector('.ending-btn') ?? d.querySelector('button'))?.click() })()`)
+check('his frame is refused on a tap; the page says it could not start', await until(`(${U}.querySelector('.demo-note[role=alert]')?.innerText ?? '').includes('Could not start')`, 15000))
+await js(`document.querySelector('.demo[data-demo=umpires] .demo-apps button:nth-child(3)')?.click()`)
+await until(`!!${A}.querySelector('.demo-screen.is-ready') && ${shows('Rosario Lacuesta')}`, 20000)
+check('Rosario resumes him', await asAdmin(`/admin/umpires/${who.umpire[0].id}/unpause`), 200)
+await js(`${A}.querySelector('.demo-apps button:nth-child(2)')?.click()`)
+check('Benigno is back on his match without Reset', await until(`!${U}.querySelector('.demo-note[role=alert]') && !!${U}.querySelector('.demo-screen.is-ready') && (${U}.querySelector('.demo-screen iframe:not([hidden])')?.contentDocument?.getElementById('root')?.innerText ?? '').includes('Benigno')`, 20000))
+
 check('nothing stays on the visitor’s device, after the player demo too', await js(kept), [0, 0, 0, 0])
 
+// Courts under 1024 px: its picture and a line, no Try it, and nothing of the demo fetched. The other demos are as before.
+console.log('Courts on a small screen')
+await size(390, 844)
+await open(`${PAGE}/`, 800)
+const beforeCourts = events.length
+await open(`${PAGE}/#courts`, 2000)
+const courts = `document.querySelector('.demo[data-demo=courts]')`
+check('on a phone, Courts says it is made for a laptop or tablet, and has no Try it', [await js(`${courts}.querySelector('.demo-note')?.innerText.trim()`), await js(`${courts}.querySelectorAll('button.demo-start').length`)], ['Made for a laptop or tablet', 0])
+check('its picture is still shown, and nothing of the demo was fetched', [await js(`!!${courts}.querySelector('.demo-start img')`), events.slice(beforeCourts).some((e) => e.method === 'Network.requestWillBeSent' && e.params.request.url.includes('/demo/'))], [true, false])
+await size(1280, 900)
+await sleep(600)
+check('turned wide again, Try it is back', [await js(`${courts}.querySelectorAll('button.demo-start').length`), await js(`!!${courts}.querySelector('.demo-note')`)], [1, false])
+await js(`${courts}.querySelector('button.demo-start').click()`)
+await until(`!!${courts}.querySelector('.demo-screen.is-ready')`, 20000)
+await size(800, 1000)
+await sleep(800)
+check('turned upright while open, the demo is put away and the line takes its place', [await js(`${courts}.querySelector('.demo-note')?.innerText.trim()`), await js(`!${courts}.querySelector('dialog[open]')`)], ['Made for a laptop or tablet', true])
+await size(800, 1000)
+await sleep(600)
+check('a tablet held upright (800 px) gets the line too', await js(`${courts}.querySelector('.demo-note')?.innerText.trim()`), 'Made for a laptop or tablet')
+await size(390, 844)
+await open(`${PAGE}/#players`, 2000)
+check('the player demo on a phone still has Try it', await js(`document.querySelectorAll('.demo[data-demo=players] button.demo-start').length`), 1)
+
+
 const bad = events.filter((e) => (e.method === 'Runtime.exceptionThrown' && !/only runs inside the landing page/.test(JSON.stringify(e.params)))
-  || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error')
+  // A paused person's sign-in is refused, and the page says why in the console (the walk pauses people on purpose).
+  || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error' && !/Your (access has ended|account is paused)/.test(JSON.stringify(e.params)))
   || (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/connect-src|violates the following Content Security Policy/.test(e.params.entry.text)))
 check('no errors in the console', bad.map((e) => JSON.stringify(e.params).slice(0, 160)), [])
 await js(`new Worker(URL.createObjectURL(new Blob(["fetch('https://worker-probe.invalid/x').catch(() => {})"])))`)
@@ -633,19 +739,21 @@ const outside = events.filter((e) => e.method === 'Network.requestWillBeSent').m
 check('no request to anywhere but the page and the fonts', [...new Set(outside)].slice(0, 5), [])
 
 if (posters === '--posters') {
-  for (const [tab, app] of [['umpires', 'umpire'], ['players', 'player']]) {
+  for (const [tab, app] of [['umpires', 'umpire'], ['players', 'player'], ['courts', 'admin']]) {
     const frame = `document.querySelector('.demo[data-demo=${tab}] .demo-screen iframe:not([hidden])')`
+    // The size first: the page must load wide, or the Courts demo (needs 1024 px) shows its line instead of Try it.
+    await send('Emulation.setDeviceMetricsOverride', { width: 1152 + 48 + 24, height: 1000, deviceScaleFactor: 1, mobile: false })
     await open(`${PAGE}/`, 800)
     await open(`${PAGE}/#${tab}`, 1800)
-    await send('Emulation.setDeviceMetricsOverride', { width: 1152 + 48 + 24, height: 1000, deviceScaleFactor: 1, mobile: false })
     await sleep(500)
     await js(`document.querySelector('.demo[data-demo=${tab}] .demo-start').click()`)
     await until(`!!document.querySelector('.demo[data-demo=${tab}] .demo-screen.is-ready')`, 20000)
     await sleep(800)
     await js(`document.querySelector('.topbar').style.display = 'none'; ${frame}.scrollIntoView({ block: 'start' }); ${frame}.contentDocument.documentElement.style.scrollbarWidth = 'none'`)
     await sleep(500)
+    // Inside the window, so the capture does not resize it (a 1 px window would put the Courts demo away).
     const box = await js(`(() => { const r = ${frame}.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height, scale: 1 } })()`)
-    await shot(new URL(`../public/demo-${app}.webp`, import.meta.url).pathname, { format: 'webp', quality: 82, clip: box, captureBeyondViewport: true })
+    await shot(new URL(`../public/demo-${app}.webp`, import.meta.url).pathname, { format: 'webp', quality: 82, clip: box })
     console.log(`  wrote landing/public/demo-${app}.webp`)
   }
 }

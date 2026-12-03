@@ -154,6 +154,25 @@ const reaches = async (name, ...args) => { try { await (name === 'fetch' || name
 check('fetch is refused', await reaches('fetch', 'https://example.invalid/'), 'refused')
 check('XMLHttpRequest, WebSocket, EventSource and importScripts too', [await reaches('XMLHttpRequest'), await reaches('WebSocket'), await reaches('EventSource'), await reaches('importScripts', 'x.js')], ['refused', 'refused', 'refused', 'refused'])
 
+// The admin demo: the owner and the first place's manager (admin.mjs).
+const [owner, manager] = await Promise.all(evening.admin.people.map((person) => signIn('admin', person)))
+check('the manager and the owner are signed in', [manager.me.admin.name, manager.me.admin.role, owner.me.admin.name, owner.me.admin.role], ['Rosario Lacuesta', 'manager', 'Estela Mangubat', 'owner'])
+const looked = { manager: await get(manager, '/admin/overview'), owner: await get(owner, '/admin/overview') }
+check('both have matches worth a look; the one the manager voided says so to her alone', [looked.manager.warnings.length >= 2, looked.manager.warnings.filter((w) => w.voided).map((w) => w.voided.byMe), looked.owner.warnings.filter((w) => w.voided).map((w) => w.voided.byMe)], [true, [true], [false]])
+check('only the owner sees the player entered twice', [(looked.manager.duplicates ?? []).length, looked.owner.duplicates.map((d) => [d.a.name, d.b.name].sort())], [0, [['Nestor Pacheco', 'Nestor Pacheko']]])
+const facilities = (await get(owner, '/admin/facilities')).facilities
+const hub = facilities.find((f) => f.logoUrl)
+check('the owner has both facilities; the one with a logo is not the manager’s', [facilities.length, (await ask(manager, `GET /admin/facilities/${hub.id}`)).status], [2, 404])
+const logo = await answer({ method: 'GET', url: hub.logoUrl })
+const small = await answer({ method: 'GET', url: `${hub.logoUrl}&size=small` })
+check('its logo comes as a picture, and smaller for lists', [logo.status, logo.type, String.fromCharCode(...logo.body.slice(1, 4)), small.body.length < logo.body.length], [200, 'image/png', 'PNG', true])
+check('an admin’s own account is left out, as signing in is; who they are is not', [(await ask(owner, 'POST /admin/auth/me/password', { proof: {}, newPassword: 'x'.repeat(12) })).notInDemo, (await ask(owner, 'PATCH /admin/auth/me', { name: 'X' })).notInDemo,
+  (await answer({ method: 'POST', url: '/admin/auth/login', body: {} })).notInDemo, (await ask(owner, 'POST /admin/auth/me/backup-codes', {})).notInDemo, (await ask(owner, 'GET /admin/auth/me')).status], [true, true, true, true, 200])
+check('the filmed match plays the sample film on the admin site too', JSON.stringify(await get(owner, `/admin/matches/${evening.filmed.matchId}`)).includes('/demo/film.mp4'), true)
+const twice = looked.owner.duplicates[0]
+const [keep, drop] = twice.a.name === 'Nestor Pacheco' ? [twice.a, twice.b] : [twice.b, twice.a]
+check('the owner merges them, and the pair is gone', [(await ask(owner, 'POST /admin/overview/merge', { keepId: keep.id, removeId: drop.id, confirmName: drop.name })).status, ((await get(owner, '/admin/overview')).duplicates ?? []).length], [200, 0])
+
 // A request that never answers must not freeze the ones behind it.
 const order = []
 let running = 0

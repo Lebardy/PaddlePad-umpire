@@ -69,3 +69,6 @@
   .demo:not(.still) .demo-alert { animation: demo-alert .3s ease-out; }
 }
 @keyframes demo-alert { from { translate: 0 -16px; opacity: 0; } }
+.demo-start.is-notice { cursor: default; }
+.demo-start.is-notice img { filter: brightness(.5); }
+.demo-start.is-notice .demo-note { display: flex; gap: 8px; align-items: center; justify-content: center; }

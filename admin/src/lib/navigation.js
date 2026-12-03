@@ -16,12 +16,15 @@ function subscribe(listener) {
   }
 }
 
+// In the landing page's demo the address is the frame's own; the demo keeps the site's path in its history.
+export const currentPath = import.meta.env?.MODE === 'demo' ? () => window.history.path : () => window.location.pathname
+
 export function useRoute() {
-  return useSyncExternalStore(subscribe, () => window.location.pathname, () => '/')
+  return useSyncExternalStore(subscribe, currentPath, () => '/')
 }
 
 export function navigate(to, { replace = false } = {}) {
-  if (to === window.location.pathname) return
+  if (to === currentPath()) return
   window.history[replace ? 'replaceState' : 'pushState']({}, '', to)
   for (const listener of listeners) listener()
 }

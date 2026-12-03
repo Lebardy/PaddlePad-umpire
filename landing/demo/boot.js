@@ -6,6 +6,9 @@
 
 import { setClock } from './clock.js'
 
+// The api's address in the demo builds (build.mjs): nothing answers there.
+const API = 'https://api.demo.invalid'
+
 class MemoryStorage {
   #items = new Map()
   onRemove = () => {}
@@ -69,7 +72,10 @@ export function startDemo({ app, tab, tokenKey, storage }) {
     const soon = performance.now() - started <= 3000
     if (soon && (restarted || !navigator.userActivation?.hasBeenActive)) return
     if (soon) window.name = 'demo-restarted'
-    location.reload()
+    // The page signs this person in again first, for the token that was refused may be a paused person's. If it cannot, the frame is not started on a token that will not work: the page is told.
+    const again = demos.resign?.(here)
+    if (!again) return location.reload()
+    again.then(() => location.reload(), () => tell({ failed: true }))
   }
   Object.defineProperty(window, 'localStorage', { value: local, configurable: true })
   Object.defineProperty(window, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
@@ -103,6 +109,34 @@ export function startDemo({ app, tab, tokenKey, storage }) {
   const { port1: line, port2 } = new MessageChannel()
   line.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id) }
   tell({ hello: true }, [port2])
+
+  // Logos: the apps put the api's address in an <img>, which a frame may not load (img-src). The page's server
+  // sends the picture instead, before the browser tries the address.
+  const pictures = new Map()
+  const picture = (address) => {
+    if (!pictures.has(address)) {
+      const at = new URL(address)
+      pictures.set(address, new Promise((done) => {
+        const id = ++asked
+        waiting.set(id, (reply) => done(reply.status === 200 && reply.body ? URL.createObjectURL(new Blob([reply.body], { type: reply.type ?? 'image/png' })) : ''))
+        line.postMessage({ id, method: 'GET', url: at.pathname + at.search })
+      }))
+    }
+    return pictures.get(address)
+  }
+  const ownSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')
+  const ownSet = Element.prototype.setAttribute
+  const swap = (img, value) => {
+    if (typeof value !== 'string' || !value.startsWith(`${API}/`)) return false
+    img.dataset.demoSrc = value
+    picture(value).then((made) => { if (img.dataset.demoSrc === value) ownSrc.set.call(img, made) })
+    return true
+  }
+  Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: ownSrc.get, set(value) { if (!swap(this, value)) ownSrc.set.call(this, value) } })
+  Element.prototype.setAttribute = function setAttribute(name, value) {
+    if (this instanceof HTMLImageElement && String(name).toLowerCase() === 'src' && swap(this, String(value))) return
+    ownSet.call(this, name, value)
+  }
 
   // Shown or put away by the page, as a phone shows an app or puts it in the background: the umpire app
   // sends what it holds, the player app brings itself up to date. The browser's own hiding still counts.

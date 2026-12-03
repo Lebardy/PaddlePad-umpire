@@ -21,6 +21,15 @@ export const DEMOS = {
       { icon: 'offline', text: 'Signal off, keep scoring' },
     ],
   },
+  // The system owner and a facility's manager, each with a role of their own. `role` and `icon` are what the app switch shows (Courts); `roles` and `icons` override them per person (owner, 2026-12-02).
+  courts: {
+    app: 'admin', name: 'Admin site', role: 'Courts', roles: ['Owner', 'Manager'], icon: 'court', icons: ['star', 'court'], device: 'laptop', width: 1280, height: 800, minScreen: 1024, people: ['Estela', 'Rosario'],
+    hints: [
+      { icon: 'target', text: 'Check a flagged match' },
+      { icon: 'court', text: 'Post an open play' },
+      { icon: 'people', text: 'Merge a duplicate' },
+    ],
+  },
 }
 
 /** The tabs that hold a demo, in the page's own order (the bar's app switch). */
@@ -33,6 +42,9 @@ const NARROW = 700
 
 /** An iPhone gives a page too little memory for the server; it gets a line instead. */
 export const canTry = (ua = navigator.userAgent) => !/iPhone|iPod/.test(ua)
+
+/** The admin site hides itself under 1024 px wide, so under that its demo is not offered (only a picture and a line). */
+export const tooSmall = (demo, screen) => screen < (demo.minScreen ?? 0)
 
 /** Full size or smaller, never larger; null where it would be under 70%, or on a phone, and opens full screen instead. */
 export function frameScale({ width, room, screen }) {

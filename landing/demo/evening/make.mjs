@@ -59,8 +59,8 @@ const { rows: [play] } = await db.query(
   `INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, 3, 24, true, '{1,2,3}') RETURNING id`,
   [place.id, new Date(AT - 40 * MIN), new Date(AT + 140 * MIN)])
 await db.query('INSERT INTO open_play_courts (open_play_id, court, umpire_id) VALUES ($1, 2, $2)', [play.id, me.id])
-// More to join: tonight 8:30 to 10, Sunday 7 to 10 AM, Wednesday 6 to 9 PM (minutes from now, minutes long).
-for (const [from, long, courts] of [[110, 90, 2], [12 * 60 + 20, 180, 4], [4 * 24 * 60 - 40, 180, 3]]) {
+// More to join: tonight 8:30 to 10, Sunday 10 AM to 1 PM (the admin form starts tomorrow at 6 to 9 AM), Wednesday 6 to 9 PM (minutes from now, minutes long).
+for (const [from, long, courts] of [[110, 90, 2], [15 * 60 + 20, 180, 4], [4 * 24 * 60 - 40, 180, 3]]) {
   await db.query('INSERT INTO open_plays (facility_id, starts_at, ends_at, courts, spots, umpire, court_numbers) VALUES ($1, $2, $3, $4, $5, false, $6)',
     [place.id, new Date(AT + from * MIN), new Date(AT + (from + long) * MIN), courts, courts * 8, Array.from({ length: courts }, (_, i) => i + 1)])
 }
@@ -200,12 +200,17 @@ await db.query('UPDATE matches SET highlights = $2::uuid[] WHERE id = $1', [film
 
 const tonightJob = await job(false)
 if (tonightJob.status !== 'dry-run') throw new Error(`Tonight's job did not run: ${JSON.stringify(tonightJob).slice(0, 300)}`)
+// The admin demo's part, after Tonight's job as it was first added (admin.mjs).
+const { addAdmins } = await import('./admin.mjs')
+const { signAdminToken } = await import('../../../server/src/auth.js')
+const admins = await addAdmins({ db, api: call, at: AT, signAdminToken, signToken, keepOut: players.map((x) => x.id) })
 const evening = {
   tonightJob: tonightJob.payload,
   at: new Date(AT).toISOString(),
   player: { people: players.map(({ id, name }) => ({ id, name })) },
   umpire: { people: umpires.map(({ id, name }) => ({ id, name })), view: { name: 'match', matchId: live, sessionId: tonight } },
   filmed: { matchId: filmed.id, sessionId: filmed.sessionId },
+  admin: { people: admins },
   tables: await readTables(db),
 }
 writeFileSync(new URL('./evening.json', import.meta.url), JSON.stringify(evening))
